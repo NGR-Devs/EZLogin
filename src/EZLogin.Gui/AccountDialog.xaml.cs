@@ -5,7 +5,7 @@ namespace EZLogin.Gui;
 
 public partial class AccountDialog : Window
 {
-    public AccountDialog(string? existingUsername = null, string? existingPassword = null)
+    public AccountDialog(string? existingUsername = null, string? existingPassword = null, string? existingNickname = null)
     {
         InitializeComponent();
 
@@ -14,6 +14,7 @@ public partial class AccountDialog : Window
         BtnSave.Content = isEdit ? "Update" : "Add";
 
         TxtUsername.Text = existingUsername ?? string.Empty;
+        TxtNickname.Text = existingNickname ?? string.Empty;
         PwdPassword.Password = existingPassword ?? string.Empty;
         TxtPasswordVisible.Text = existingPassword ?? string.Empty;
 
@@ -25,6 +26,8 @@ public partial class AccountDialog : Window
     }
 
     public string AccountUsername { get; private set; } = string.Empty;
+
+    public string AccountNickname { get; private set; } = string.Empty;
 
     public string AccountPassword { get; private set; } = string.Empty;
 
@@ -50,6 +53,7 @@ public partial class AccountDialog : Window
     private void BtnSave_Click(object sender, RoutedEventArgs e)
     {
         string username = TxtUsername.Text.Trim();
+        string nickname = TxtNickname.Text.Trim();
         string password = ChkRevealPassword.IsChecked == true
             ? TxtPasswordVisible.Text
             : PwdPassword.Password;
@@ -77,6 +81,7 @@ public partial class AccountDialog : Window
         }
 
         AccountUsername = username;
+        AccountNickname = nickname;
         AccountPassword = password;
         DialogResult = true;
     }

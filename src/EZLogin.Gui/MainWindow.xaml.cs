@@ -474,6 +474,7 @@ public partial class MainWindow : Window
             {
                 Id = Guid.NewGuid().ToString("N"),
                 Username = dialog.AccountUsername,
+                Nickname = dialog.AccountNickname,
                 Password = dialog.AccountPassword
             };
 
@@ -539,10 +540,11 @@ public partial class MainWindow : Window
 
         if (sender is FrameworkElement { DataContext: AccountRowViewModel row })
         {
-            var dialog = new AccountDialog(row.Username, row.Password) { Owner = this };
+            var dialog = new AccountDialog(row.Username, row.Password, row.Nickname) { Owner = this };
             if (dialog.ShowDialog() == true)
             {
                 row.Username = dialog.AccountUsername;
+                row.Nickname = dialog.AccountNickname;
                 row.Password = dialog.AccountPassword;
                 SaveAccountsToVault();
                 SetFooterStatus($"Updated account {row.Username}.", isWarning: false);

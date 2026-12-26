@@ -155,6 +155,7 @@ public static class AccountVaultStore
 
                 entry.Username ??= string.Empty;
                 entry.Password ??= string.Empty;
+                entry.Nickname ??= string.Empty;
             }
 
             accounts = loaded;

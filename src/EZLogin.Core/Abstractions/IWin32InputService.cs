@@ -14,6 +14,8 @@ public interface IWin32InputService
 
     void PressTab();
 
+    void PressEscape();
+
     void PressEnter();
 
     bool IsEscapeKeyDown();

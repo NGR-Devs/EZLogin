@@ -75,10 +75,12 @@ public sealed class LoginAutomationEngineTests
         public List<string> TypedTexts { get; } = [];
         public int ClearCalls { get; private set; }
         public int TabCalls { get; private set; }
+        public int EscapeCalls { get; private set; }
         public int EnterCalls { get; private set; }
         public bool EscapeDown { get; set; }
         public Action<Point2D>? OnLeftClick { get; set; }
         public Action? OnTabPressed { get; set; }
+        public Action? OnEscapePressed { get; set; }
         public Action? OnEnterPressed { get; set; }
 
         public void MoveMouse(Point2D targetScreenPoint)
@@ -99,6 +101,12 @@ public sealed class LoginAutomationEngineTests
         {
             TabCalls++;
             OnTabPressed?.Invoke();
+        }
+
+        public void PressEscape()
+        {
+            EscapeCalls++;
+            OnEscapePressed?.Invoke();
         }
 
         public void PressEnter()
@@ -321,5 +329,75 @@ public sealed class LoginAutomationEngineTests
 
         Assert.Equal(LoginOutcome.Cancelled, result.Outcome);
         Assert.Empty(input.Clicks);
+    }
+
+    [Fact]
+    public void RunLogin_LoginBoxHidden_PressesTabToRevealAndSucceeds()
+    {
+        var window = new FakeWindowService { ForegroundHwnd = new IntPtr(12345) };
+        var input = new FakeInputService();
+        var screen = new FakeScreenService
+        {
+            FrameProvider = () => SyntheticFrameBuilder.CreateFilled(1280, 720, 40, 40, 40)
+        };
+
+        input.OnTabPressed = () =>
+        {
+            if (input.TabCalls == 1)
+            {
+                screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInId: true);
+            }
+            else
+            {
+                screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInPw: true);
+            }
+        };
+        input.OnEnterPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateFilled(1280, 720, 8, 8, 8);
+
+        var engine = new LoginAutomationEngine(window, input, screen, new InstantSleepProvider());
+        LoginRunResult result = engine.RunLogin(
+            new AccountEntry { Id = "1", Username = "hero1", Password = "pw" },
+            new AppConfig { AutoFocusGame = true, UseTabToSwitchFields = true, FieldDetectTimeoutMs = 5000, PostSubmitVerifyMs = 2000 },
+            IntPtr.Zero,
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(LoginOutcome.Succeeded, result.Outcome);
+        Assert.True(input.TabCalls >= 1);
+        Assert.Equal(0, input.EscapeCalls);
+    }
+
+    [Fact]
+    public void RunLogin_LoginBoxHiddenAfterTab_PressesEscapeToRevealAndSucceeds()
+    {
+        var window = new FakeWindowService { ForegroundHwnd = new IntPtr(12345) };
+        var input = new FakeInputService();
+        var screen = new FakeScreenService
+        {
+            FrameProvider = () => SyntheticFrameBuilder.CreateFilled(1280, 720, 40, 40, 40)
+        };
+
+        input.OnEscapePressed = () =>
+            screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInId: true);
+        input.OnTabPressed = () =>
+        {
+            if (input.EscapeCalls >= 1)
+            {
+                screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInPw: true);
+            }
+        };
+        input.OnEnterPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateFilled(1280, 720, 8, 8, 8);
+
+        var engine = new LoginAutomationEngine(window, input, screen, new InstantSleepProvider());
+        LoginRunResult result = engine.RunLogin(
+            new AccountEntry { Id = "1", Username = "hero1", Password = "pw" },
+            new AppConfig { AutoFocusGame = true, UseTabToSwitchFields = true, FieldDetectTimeoutMs = 5000, PostSubmitVerifyMs = 2000 },
+            IntPtr.Zero,
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(LoginOutcome.Succeeded, result.Outcome);
+        Assert.True(input.TabCalls >= 1);
+        Assert.Equal(1, input.EscapeCalls);
     }
 }

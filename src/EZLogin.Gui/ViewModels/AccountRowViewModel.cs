@@ -8,6 +8,7 @@ public sealed class AccountRowViewModel : INotifyPropertyChanged
 {
     private string _username;
     private string _password;
+    private string _nickname;
     private bool _isSelected;
     private AccountButtonState _state;
 
@@ -16,6 +17,7 @@ public sealed class AccountRowViewModel : INotifyPropertyChanged
         Id = string.IsNullOrWhiteSpace(entry.Id) ? Guid.NewGuid().ToString("N") : entry.Id;
         _username = entry.Username ?? string.Empty;
         _password = entry.Password ?? string.Empty;
+        _nickname = entry.Nickname?.Trim() ?? string.Empty;
         _state = AccountButtonState.Login;
     }
 
@@ -49,6 +51,23 @@ public sealed class AccountRowViewModel : INotifyPropertyChanged
             }
         }
     }
+
+    public string Nickname
+    {
+        get => _nickname;
+        set
+        {
+            string normalized = value?.Trim() ?? string.Empty;
+            if (_nickname != normalized)
+            {
+                _nickname = normalized;
+                OnPropertyChanged();
+                OnPropertyChanged(nameof(HasNickname));
+            }
+        }
+    }
+
+    public bool HasNickname => !string.IsNullOrWhiteSpace(_nickname);
 
     public string MaskedPassword => "••••••••••";
 
@@ -92,7 +111,8 @@ public sealed class AccountRowViewModel : INotifyPropertyChanged
         {
             Id = Id,
             Username = Username,
-            Password = Password
+            Password = Password,
+            Nickname = Nickname
         };
     }
 

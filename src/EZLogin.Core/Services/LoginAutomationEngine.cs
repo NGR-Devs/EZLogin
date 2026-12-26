@@ -118,11 +118,15 @@ public sealed class LoginAutomationEngine
                 }
             }
 
-            // 2. Detect ID & PW fields.
+            // 2. Detect ID & PW fields. If the login box is not visible, alternate Tab and Esc
+            //    to summon the login dialog and its buttons.
             ReportState(LoginEngineState.DetectingFields, "Detecting login fields...");
             var detectWatch = Stopwatch.StartNew();
             LoginDetectionResult detection = LoginDetectionResult.NotDetected;
             ScreenFrame? loginFrame = null;
+            int undetectedPolls = 0;
+            int revealAttempts = 0;
+            int[] revealPollThresholds = [3, 8, 14, 20];
 
             while (detectWatch.ElapsedMilliseconds <= config.FieldDetectTimeoutMs)
             {
@@ -152,6 +156,32 @@ public sealed class LoginAutomationEngine
                 if (detection.IsDetected)
                 {
                     break;
+                }
+
+                undetectedPolls++;
+                if (revealAttempts < revealPollThresholds.Length
+                    && undetectedPolls == revealPollThresholds[revealAttempts])
+                {
+                    bool useTab = revealAttempts % 2 == 0;
+                    revealAttempts++;
+
+                    if (useTab)
+                    {
+                        ReportState(LoginEngineState.DetectingFields, "Login box not visible, pressing Tab...");
+                        _inputService.PressTab();
+                    }
+                    else
+                    {
+                        ReportState(LoginEngineState.DetectingFields, "Login box not visible, pressing Esc...");
+                        _inputService.PressEscape();
+                    }
+
+                    if (!_sleepProvider.Sleep(150, cancellationToken))
+                    {
+                        return CancelResult();
+                    }
+
+                    continue;
                 }
 
                 if (!_sleepProvider.Sleep(100, cancellationToken))

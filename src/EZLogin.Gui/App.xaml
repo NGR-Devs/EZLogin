@@ -80,19 +80,19 @@
         <!-- Ruled-line Background matching the mockup's empty account rows -->
         <DrawingBrush x:Key="AccountRowsRuledBrush"
                       TileMode="Tile"
-                      Viewport="0,0,100,38"
+                      Viewport="0,0,100,42"
                       ViewportUnits="Absolute"
                       Stretch="None">
             <DrawingBrush.Drawing>
                 <DrawingGroup>
                     <GeometryDrawing Brush="#151411">
                         <GeometryDrawing.Geometry>
-                            <RectangleGeometry Rect="0,0,100,37" />
+                            <RectangleGeometry Rect="0,0,100,41" />
                         </GeometryDrawing.Geometry>
                     </GeometryDrawing>
                     <GeometryDrawing Brush="#2E2920">
                         <GeometryDrawing.Geometry>
-                            <RectangleGeometry Rect="0,37,100,1" />
+                            <RectangleGeometry Rect="0,41,100,1" />
                         </GeometryDrawing.Geometry>
                     </GeometryDrawing>
                 </DrawingGroup>

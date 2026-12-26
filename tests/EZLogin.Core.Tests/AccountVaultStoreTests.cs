@@ -13,7 +13,7 @@ public sealed class AccountVaultStoreTests
         {
             var accounts = new List<AccountEntry>
             {
-                new() { Id = "1", Username = "SuperSecretUser", Password = "UltraSecretPassword!99" },
+                new() { Id = "1", Username = "SuperSecretUser", Password = "UltraSecretPassword!99", Nickname = "MainBard" },
                 new() { Id = "2", Username = "SecondHero", Password = "Another#PassWord42" }
             };
 
@@ -24,14 +24,17 @@ public sealed class AccountVaultStoreTests
             Assert.DoesNotContain("SuperSecretUser", diskContent, StringComparison.Ordinal);
             Assert.DoesNotContain("UltraSecretPassword!99", diskContent, StringComparison.Ordinal);
             Assert.DoesNotContain("SecondHero", diskContent, StringComparison.Ordinal);
+            Assert.DoesNotContain("MainBard", diskContent, StringComparison.Ordinal);
 
             bool ok = AccountVaultStore.TryLoadAccounts(out List<AccountEntry> loaded, tempPath);
             Assert.True(ok);
             Assert.Equal(2, loaded.Count);
             Assert.Equal("SuperSecretUser", loaded[0].Username);
             Assert.Equal("UltraSecretPassword!99", loaded[0].Password);
+            Assert.Equal("MainBard", loaded[0].Nickname);
             Assert.Equal("SecondHero", loaded[1].Username);
             Assert.Equal("Another#PassWord42", loaded[1].Password);
+            Assert.Equal(string.Empty, loaded[1].Nickname);
         }
         finally
         {

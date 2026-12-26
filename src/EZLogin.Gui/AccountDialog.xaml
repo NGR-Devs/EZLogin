@@ -30,6 +30,9 @@
                 <TextBlock Text="Account ID:" FontSize="11.5" Margin="0,0,0,4" />
                 <TextBox x:Name="TxtUsername" Height="28" Margin="0,0,0,10" MaxLength="64" />
 
+                <TextBlock Text="Nickname (optional):" FontSize="11.5" Margin="0,0,0,4" />
+                <TextBox x:Name="TxtNickname" Height="28" Margin="0,0,0,10" MaxLength="64" />
+
                 <Grid Margin="0,0,0,4">
                     <TextBlock Text="Password:" FontSize="11.5" VerticalAlignment="Center" />
                     <CheckBox x:Name="ChkRevealPassword"

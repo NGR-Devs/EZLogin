@@ -247,7 +247,7 @@
                                     <ItemsControl x:Name="AccountsList">
                                         <ItemsControl.ItemTemplate>
                                             <DataTemplate>
-                                                <Border Height="38"
+                                                <Border Height="42"
                                                         Background="Transparent"
                                                         BorderBrush="#2E2920"
                                                         BorderThickness="0,0,0,1"
@@ -266,14 +266,32 @@
                                                                   HorizontalAlignment="Center"
                                                                   VerticalAlignment="Center" />
 
-                                                        <TextBlock Grid.Column="1"
-                                                                   Text="{Binding Username}"
-                                                                   FontSize="12.5"
-                                                                   Foreground="#EFE8D8"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   HorizontalAlignment="Center"
-                                                                   VerticalAlignment="Center"
-                                                                   Margin="4,0" />
+                                                        <StackPanel Grid.Column="1"
+                                                                    VerticalAlignment="Center"
+                                                                    Margin="4,0">
+                                                            <TextBlock Text="{Binding Username}"
+                                                                       FontSize="12.5"
+                                                                       Foreground="#EFE8D8"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       HorizontalAlignment="Center" />
+                                                            <TextBlock Text="{Binding Nickname}"
+                                                                       FontSize="10"
+                                                                       Foreground="{StaticResource MutedText}"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       HorizontalAlignment="Center"
+                                                                       Margin="0,-1,0,0">
+                                                                <TextBlock.Style>
+                                                                    <Style TargetType="TextBlock">
+                                                                        <Setter Property="Visibility" Value="Visible" />
+                                                                        <Style.Triggers>
+                                                                            <DataTrigger Binding="{Binding HasNickname}" Value="False">
+                                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                                            </DataTrigger>
+                                                                        </Style.Triggers>
+                                                                    </Style>
+                                                                </TextBlock.Style>
+                                                            </TextBlock>
+                                                        </StackPanel>
 
                                                         <TextBlock Grid.Column="2"
                                                                    Text="{Binding MaskedPassword}"
