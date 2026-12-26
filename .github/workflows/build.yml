@@ -57,10 +57,10 @@ jobs:
           Compress-Archive -Path artifacts/standalone/* -DestinationPath EZLogin-win-x64-standalone.zip -Force
 
       - name: Create GitHub Release for tag
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $tag = $env:GITHUB_REF_NAME
+          $tag = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF_NAME } else { "v${{ steps.ver.outputs.version }}" }
           gh release create $tag EZLogin-win-x64-net8.zip EZLogin-win-x64-standalone.zip --title "EZLogin $tag" --generate-notes
