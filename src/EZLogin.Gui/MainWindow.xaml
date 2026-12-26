@@ -120,20 +120,39 @@
                         Background="#14120E"
                         BorderBrush="#4B402E"
                         BorderThickness="1">
-                    <Grid>
-                        <CheckBox x:Name="ChkAutoFocusGame"
-                                  Content="Auto-focus game window"
-                                  FontSize="11.5"
-                                  Foreground="{StaticResource IvoryText}"
-                                  ToolTip="Automatically restore and focus the Origin Online / Silkroad window if open"
-                                  Checked="ChkAutoFocusGame_Changed"
-                                  Unchecked="ChkAutoFocusGame_Changed" />
-                        <TextBlock Text="ESC: Stop"
-                                   FontSize="10.5"
-                                   Foreground="{StaticResource MutedText}"
-                                   HorizontalAlignment="Right"
-                                   VerticalAlignment="Center" />
-                    </Grid>
+                    <StackPanel>
+                        <Grid>
+                            <CheckBox x:Name="ChkAutoFocusGame"
+                                      Content="Auto-focus game"
+                                      FontSize="11.2"
+                                      Foreground="{StaticResource IvoryText}"
+                                      ToolTip="Automatically restore and focus the Origin Online / Silkroad window if open"
+                                      Checked="OptionCheckbox_Changed"
+                                      Unchecked="OptionCheckbox_Changed" />
+                            <TextBlock Text="ESC: Stop"
+                                       FontSize="10.2"
+                                       Foreground="{StaticResource MutedText}"
+                                       HorizontalAlignment="Right"
+                                       VerticalAlignment="Center" />
+                        </Grid>
+                        <StackPanel Orientation="Horizontal" Margin="0,5,0,0">
+                            <CheckBox x:Name="ChkUseTabSwitch"
+                                      Content="Tab to PW"
+                                      FontSize="11"
+                                      Foreground="{StaticResource IvoryText}"
+                                      ToolTip="Switch from ID to PW with Tab (falls back to clicking PW if caret is not detected)"
+                                      Margin="0,0,16,0"
+                                      Checked="OptionCheckbox_Changed"
+                                      Unchecked="OptionCheckbox_Changed" />
+                            <CheckBox x:Name="ChkUseConnectBtn"
+                                      Content="Click Connect"
+                                      FontSize="11"
+                                      Foreground="{StaticResource IvoryText}"
+                                      ToolTip="Left-click the Connect button instead of pressing Enter"
+                                      Checked="OptionCheckbox_Changed"
+                                      Unchecked="OptionCheckbox_Changed" />
+                        </StackPanel>
+                    </StackPanel>
                 </Border>
 
                 <!-- Row 3: Ornamental Accounts Table -->

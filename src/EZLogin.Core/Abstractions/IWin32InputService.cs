@@ -12,6 +12,8 @@ public interface IWin32InputService
 
     void TypeText(IntPtr targetHwnd, string text, int keyDelayMs, Func<bool>? shouldAbort = null);
 
+    void PressTab();
+
     void PressEnter();
 
     bool IsEscapeKeyDown();

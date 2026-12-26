@@ -123,6 +123,8 @@ public partial class MainWindow : Window
         try
         {
             ChkAutoFocusGame.IsChecked = _config.AutoFocusGame;
+            ChkUseTabSwitch.IsChecked = _config.UseTabToSwitchFields;
+            ChkUseConnectBtn.IsChecked = _config.UseConnectButtonToSubmit;
         }
         finally
         {
@@ -542,7 +544,7 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ChkAutoFocusGame_Changed(object sender, RoutedEventArgs e)
+    private void OptionCheckbox_Changed(object sender, RoutedEventArgs e)
     {
         if (_isLoadingUi)
         {
@@ -550,6 +552,8 @@ public partial class MainWindow : Window
         }
 
         _config.AutoFocusGame = ChkAutoFocusGame.IsChecked == true;
+        _config.UseTabToSwitchFields = ChkUseTabSwitch.IsChecked == true;
+        _config.UseConnectButtonToSubmit = ChkUseConnectBtn.IsChecked == true;
         TrySaveConfig();
     }
 

@@ -37,7 +37,7 @@ public sealed class ConfigManagerTests
 
             Assert.False(loaded.AutoFocusGame);
             Assert.Equal(150, loaded.TypingDelayMs);
-            Assert.Equal(500, loaded.PostSubmitVerifyMs);
+            Assert.Equal(1000, loaded.PostSubmitVerifyMs);
             Assert.Equal(30000, loaded.FieldDetectTimeoutMs);
             Assert.Equal(100.5, loaded.WindowLeft);
             Assert.Equal(200.25, loaded.WindowTop);

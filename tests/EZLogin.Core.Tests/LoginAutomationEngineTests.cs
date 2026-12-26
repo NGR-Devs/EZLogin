@@ -74,19 +74,32 @@ public sealed class LoginAutomationEngineTests
         public List<Point2D> Clicks { get; } = [];
         public List<string> TypedTexts { get; } = [];
         public int ClearCalls { get; private set; }
+        public int TabCalls { get; private set; }
         public int EnterCalls { get; private set; }
         public bool EscapeDown { get; set; }
+        public Action<Point2D>? OnLeftClick { get; set; }
+        public Action? OnTabPressed { get; set; }
         public Action? OnEnterPressed { get; set; }
 
         public void MoveMouse(Point2D targetScreenPoint)
         {
         }
 
-        public void LeftClick(Point2D targetScreenPoint) => Clicks.Add(targetScreenPoint);
+        public void LeftClick(Point2D targetScreenPoint)
+        {
+            Clicks.Add(targetScreenPoint);
+            OnLeftClick?.Invoke(targetScreenPoint);
+        }
 
         public void ClearTextField(IntPtr targetHwnd, Func<bool>? shouldAbort = null) => ClearCalls++;
 
         public void TypeText(IntPtr targetHwnd, string text, int keyDelayMs, Func<bool>? shouldAbort = null) => TypedTexts.Add(text);
+
+        public void PressTab()
+        {
+            TabCalls++;
+            OnTabPressed?.Invoke();
+        }
 
         public void PressEnter()
         {
@@ -128,7 +141,7 @@ public sealed class LoginAutomationEngineTests
     }
 
     [Fact]
-    public void RunLogin_AutoFocusEnabled_CompletesLoginAndReturnsPaused()
+    public void RunLogin_AutoFocusWithTabAndFadeOut_CompletesLoginAndReturnsPaused()
     {
         var window = new FakeWindowService();
         var input = new FakeInputService();
@@ -139,17 +152,19 @@ public sealed class LoginAutomationEngineTests
         var states = new List<LoginEngineState>();
         engine.StateChanged += (state, _) => states.Add(state);
 
-        // After Enter, simulate leaving login screen (login succeeded).
-        input.OnEnterPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateFilled(1280, 720, 40, 80, 120);
+        input.OnLeftClick = _ => screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInId: true);
+        input.OnTabPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInPw: true);
+        input.OnEnterPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateFilled(1280, 720, 8, 8, 8);
 
         var account = new AccountEntry { Id = "1", Username = "hero1", Password = "secretPassword" };
-        var config = new AppConfig { AutoFocusGame = true, PostSubmitVerifyMs = 800 };
+        var config = new AppConfig { AutoFocusGame = true, UseTabToSwitchFields = true, PostSubmitVerifyMs = 2000 };
 
         LoginRunResult result = engine.RunLogin(account, config, IntPtr.Zero, null, CancellationToken.None);
 
         Assert.Equal(LoginOutcome.Succeeded, result.Outcome);
         Assert.Equal(1, window.FocusCalls);
-        Assert.Equal(2, input.Clicks.Count);
+        Assert.Single(input.Clicks);
+        Assert.Equal(1, input.TabCalls);
         Assert.Equal(2, input.ClearCalls);
         Assert.Equal(["hero1", "secretPassword"], input.TypedTexts);
         Assert.Equal(1, input.EnterCalls);
@@ -171,17 +186,43 @@ public sealed class LoginAutomationEngineTests
                 window.ForegroundHwnd = window.GameHwnd;
             }
         });
-        input.OnEnterPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateFilled(1280, 720, 30, 50, 70);
+        input.OnLeftClick = _ => screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInId: true);
+        input.OnTabPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInPw: true);
+        input.OnEnterPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateFilled(1280, 720, 10, 10, 10);
 
         var engine = new LoginAutomationEngine(window, input, screen, sleep);
         var account = new AccountEntry { Id = "1", Username = "waitUser", Password = "pw" };
-        var config = new AppConfig { AutoFocusGame = false, PostSubmitVerifyMs = 800 };
+        var config = new AppConfig { AutoFocusGame = false, UseTabToSwitchFields = true, PostSubmitVerifyMs = 2000 };
 
         LoginRunResult result = engine.RunLogin(account, config, IntPtr.Zero, null, CancellationToken.None);
 
         Assert.Equal(LoginOutcome.Succeeded, result.Outcome);
         Assert.Equal(0, window.FocusCalls);
         Assert.Equal(["waitUser", "pw"], input.TypedTexts);
+    }
+
+    [Fact]
+    public void RunLogin_NoCaretInIdField_AbortsWithoutTypingAnything()
+    {
+        var window = new FakeWindowService { ForegroundHwnd = new IntPtr(12345) };
+        var input = new FakeInputService();
+        var screen = new FakeScreenService
+        {
+            FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInId: false)
+        };
+        var engine = new LoginAutomationEngine(window, input, screen, new InstantSleepProvider());
+
+        LoginRunResult result = engine.RunLogin(
+            new AccountEntry { Id = "1", Username = "u", Password = "p" },
+            new AppConfig { AutoFocusGame = true },
+            IntPtr.Zero,
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(LoginOutcome.Error, result.Outcome);
+        Assert.Single(input.Clicks);
+        Assert.Empty(input.TypedTexts);
+        Assert.Equal(0, input.EnterCalls);
     }
 
     [Fact]
@@ -219,13 +260,15 @@ public sealed class LoginAutomationEngineTests
             FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720)
         };
         var ocr = new StubOcrService { IsAvailable = true, Text = "Password entry has failed 3 out of 1 times." };
+        input.OnLeftClick = _ => screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInId: true);
+        input.OnTabPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInPw: true);
         input.OnEnterPressed = () =>
             screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, includeOrangeError: true);
 
         var engine = new LoginAutomationEngine(window, input, screen, new InstantSleepProvider(), ocr);
         LoginRunResult result = engine.RunLogin(
             new AccountEntry { Id = "1", Username = "u", Password = "wrong" },
-            new AppConfig { AutoFocusGame = true, PostSubmitVerifyMs = 800 },
+            new AppConfig { AutoFocusGame = true, UseTabToSwitchFields = true, PostSubmitVerifyMs = 2000 },
             IntPtr.Zero,
             null,
             CancellationToken.None);
@@ -234,6 +277,29 @@ public sealed class LoginAutomationEngineTests
         Assert.Equal(1, input.EnterCalls);
         Assert.NotNull(result.ErrorDetail);
         Assert.Contains("Password entry has failed", result.Message);
+    }
+
+    [Fact]
+    public void RunLogin_LoginScreenNeverFadesOut_ReturnsTimedOutNotDone()
+    {
+        var window = new FakeWindowService { ForegroundHwnd = new IntPtr(12345) };
+        var input = new FakeInputService();
+        var screen = new FakeScreenService
+        {
+            FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720)
+        };
+        input.OnLeftClick = _ => screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInId: true);
+        input.OnTabPressed = () => screen.FrameProvider = () => SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInPw: true);
+
+        var engine = new LoginAutomationEngine(window, input, screen, new InstantSleepProvider());
+        LoginRunResult result = engine.RunLogin(
+            new AccountEntry { Id = "1", Username = "u", Password = "p" },
+            new AppConfig { AutoFocusGame = true, UseTabToSwitchFields = true, PostSubmitVerifyMs = 1000 },
+            IntPtr.Zero,
+            null,
+            CancellationToken.None);
+
+        Assert.Equal(LoginOutcome.TimedOut, result.Outcome);
     }
 
     [Fact]

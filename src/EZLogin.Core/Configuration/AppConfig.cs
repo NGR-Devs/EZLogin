@@ -4,13 +4,17 @@ public sealed class AppConfig
 {
     public bool AutoFocusGame { get; set; } = true;
 
+    public bool UseTabToSwitchFields { get; set; } = true;
+
+    public bool UseConnectButtonToSubmit { get; set; }
+
     public List<string> GameWindowTitleKeywords { get; set; } = ["Origin Online", "Silkroad", "SRO_Client"];
 
     public List<string> GameProcessNames { get; set; } = ["sro_client", "Origin", "OriginOnline"];
 
     public int TypingDelayMs { get; set; } = 18;
 
-    public int PostSubmitVerifyMs { get; set; } = 1800;
+    public int PostSubmitVerifyMs { get; set; } = 12000;
 
     public int FieldDetectTimeoutMs { get; set; } = 3000;
 
@@ -21,7 +25,7 @@ public sealed class AppConfig
     public void Normalize()
     {
         TypingDelayMs = Math.Clamp(TypingDelayMs, 5, 150);
-        PostSubmitVerifyMs = Math.Clamp(PostSubmitVerifyMs, 500, 10000);
+        PostSubmitVerifyMs = Math.Clamp(PostSubmitVerifyMs, 1000, 30000);
         FieldDetectTimeoutMs = Math.Clamp(FieldDetectTimeoutMs, 500, 30000);
 
         if (GameWindowTitleKeywords is null || GameWindowTitleKeywords.Count == 0)

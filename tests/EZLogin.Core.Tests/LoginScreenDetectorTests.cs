@@ -52,4 +52,34 @@ public sealed class LoginScreenDetectorTests
 
         Assert.False(result.IsDetected);
     }
+
+    [Fact]
+    public void IsCaretPresentInField_DistinguishesIdFromPwAndEmpty()
+    {
+        ScreenFrame withIdCaret = SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInId: true);
+        ScreenFrame withPwCaret = SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720, caretInPw: true);
+        ScreenFrame withNoCaret = SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720);
+
+        LoginDetectionResult det = LoginScreenDetector.Detect(withNoCaret);
+        Assert.True(det.IsDetected);
+
+        Assert.True(LoginScreenDetector.IsCaretPresentInField(withIdCaret, det.IdFieldRect));
+        Assert.False(LoginScreenDetector.IsCaretPresentInField(withIdCaret, det.PasswordFieldRect));
+
+        Assert.False(LoginScreenDetector.IsCaretPresentInField(withPwCaret, det.IdFieldRect));
+        Assert.True(LoginScreenDetector.IsCaretPresentInField(withPwCaret, det.PasswordFieldRect));
+
+        Assert.False(LoginScreenDetector.IsCaretPresentInField(withNoCaret, det.IdFieldRect));
+        Assert.False(LoginScreenDetector.IsCaretPresentInField(withNoCaret, det.PasswordFieldRect));
+    }
+
+    [Fact]
+    public void ComputeSceneMeanLuminance_DropsSharplyWhenScreenFadesDark()
+    {
+        ScreenFrame bright = SyntheticFrameBuilder.CreateSyntheticLoginFrame(1280, 720);
+        ScreenFrame faded = SyntheticFrameBuilder.CreateFilled(1280, 720, 8, 8, 8);
+
+        Assert.True(LoginScreenDetector.ComputeSceneMeanLuminance(bright) > 90.0);
+        Assert.True(LoginScreenDetector.ComputeSceneMeanLuminance(faded) < 15.0);
+    }
 }

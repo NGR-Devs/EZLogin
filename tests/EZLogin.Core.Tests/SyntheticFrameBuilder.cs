@@ -66,7 +66,9 @@ internal static class SyntheticFrameBuilder
         bool includeFilledText = false,
         bool includeOrangeError = false,
         bool includeGreenText = false,
-        bool includeOrangeAboveDivider = false)
+        bool includeOrangeAboveDivider = false,
+        bool caretInId = false,
+        bool caretInPw = false)
     {
         // Warm bright sky/city background
         ScreenFrame frame = CreateFilled(width, height, 150, 125, 95, originX, originY);
@@ -129,6 +131,18 @@ internal static class SyntheticFrameBuilder
         if (includeOrangeAboveDivider)
         {
             FillRect(frame, 40, dividerY - 90, 260, dividerY - 30, 210, 110, 45);
+        }
+
+        if (caretInId)
+        {
+            int cx = boxX0 + (boxW / 2);
+            FillRect(frame, cx, idY0 + 3, cx + 1, idY1 - 3, 250, 250, 250);
+        }
+
+        if (caretInPw)
+        {
+            int cx = boxX0 + (boxW / 2);
+            FillRect(frame, cx, pwY0 + 3, cx + 1, pwY1 - 3, 250, 250, 250);
         }
 
         return frame;

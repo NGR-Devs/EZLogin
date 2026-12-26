@@ -1,5 +1,7 @@
 {
   "AutoFocusGame": true,
+  "UseTabToSwitchFields": true,
+  "UseConnectButtonToSubmit": false,
   "GameWindowTitleKeywords": [
     "Origin Online",
     "Silkroad",
@@ -11,7 +13,7 @@
     "OriginOnline"
   ],
   "TypingDelayMs": 18,
-  "PostSubmitVerifyMs": 1800,
+  "PostSubmitVerifyMs": 12000,
   "FieldDetectTimeoutMs": 3000,
   "WindowLeft": null,
   "WindowTop": null

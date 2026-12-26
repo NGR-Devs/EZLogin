@@ -12,5 +12,9 @@ public sealed record LoginDetectionResult(
 
     public Point2D PasswordClickPoint => PasswordFieldRect.Center;
 
+    public Point2D ConnectButtonClickPoint => new(
+        IdFieldRect.Left - (int)Math.Round(IdFieldRect.Width * 0.12),
+        PasswordFieldRect.Bottom + (int)Math.Round(IdFieldRect.Height * 3.15));
+
     public Rect2D FieldsUnion => Rect2D.Union(IdFieldRect, PasswordFieldRect);
 }

@@ -411,4 +411,119 @@ public static class LoginScreenDetector
     {
         return r <= 48 && g <= 48 && b <= 48;
     }
+
+    public static bool IsCaretPresentInField(ScreenFrame? frame, Rect2D fieldScreenRect)
+    {
+        if (frame is null || !fieldScreenRect.IsValid)
+        {
+            return false;
+        }
+
+        int x0 = Math.Max(0, fieldScreenRect.Left - frame.Bounds.Left + 2);
+        int x1 = Math.Min(frame.Width - 1, fieldScreenRect.Right - frame.Bounds.Left - 3);
+        int y0 = Math.Max(0, fieldScreenRect.Top - frame.Bounds.Top + 2);
+        int y1 = Math.Min(frame.Height - 1, fieldScreenRect.Bottom - frame.Bounds.Top - 3);
+
+        int innerHeight = y1 - y0 + 1;
+        if (x1 <= x0 || innerHeight < 6)
+        {
+            return false;
+        }
+
+        int minCaretRun = Math.Max(6, (int)(innerHeight * 0.42));
+
+        for (int x = x0; x <= x1; x++)
+        {
+            int curRun = 0;
+            int bestRun = 0;
+            int bestStartY = 0;
+
+            for (int y = y0; y <= y1; y++)
+            {
+                if (frame.TryGetPixel(x, y, out byte r, out byte g, out byte b) && IsCaretBrightPixel(r, g, b))
+                {
+                    curRun++;
+                    if (curRun > bestRun)
+                    {
+                        bestRun = curRun;
+                        bestStartY = y - curRun + 1;
+                    }
+                }
+                else
+                {
+                    curRun = 0;
+                }
+            }
+
+            if (bestRun < minCaretRun)
+            {
+                continue;
+            }
+
+            // Verify this is a thin vertical bar (dark on at least one adjacent column across >= 60% of the run).
+            int darkSideHits = 0;
+            int endY = bestStartY + bestRun - 1;
+            for (int y = bestStartY; y <= endY; y++)
+            {
+                bool leftDark = x - 2 >= x0
+                    && frame.TryGetPixel(x - 2, y, out byte lr, out byte lg, out byte lb)
+                    && lr <= 65 && lg <= 65 && lb <= 65;
+                bool rightDark = x + 2 <= x1
+                    && frame.TryGetPixel(x + 2, y, out byte rr, out byte rg, out byte rb)
+                    && rr <= 65 && rg <= 65 && rb <= 65;
+
+                if (leftDark || rightDark)
+                {
+                    darkSideHits++;
+                }
+            }
+
+            if ((double)darkSideHits / bestRun >= 0.60)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    public static double ComputeSceneMeanLuminance(ScreenFrame? frame)
+    {
+        if (frame is null || frame.Width < 160 || frame.Height < 120)
+        {
+            return 0.0;
+        }
+
+        int x0 = (int)(frame.Width * 0.10);
+        int x1 = (int)(frame.Width * 0.90);
+        int y0 = (int)(frame.Height * 0.16);
+        int y1 = (int)(frame.Height * 0.82);
+        int stepX = Math.Max(4, (x1 - x0) / 48);
+        int stepY = Math.Max(4, (y1 - y0) / 32);
+
+        long sum = 0;
+        int count = 0;
+        for (int y = y0; y <= y1; y += stepY)
+        {
+            for (int x = x0; x <= x1; x += stepX)
+            {
+                if (!frame.TryGetPixel(x, y, out byte r, out byte g, out byte b))
+                {
+                    continue;
+                }
+
+                sum += (r + g + b) / 3;
+                count++;
+            }
+        }
+
+        return count == 0 ? 0.0 : (double)sum / count;
+    }
+
+    private static bool IsCaretBrightPixel(byte r, byte g, byte b)
+    {
+        int max = Math.Max(r, Math.Max(g, b));
+        int min = Math.Min(r, Math.Min(g, b));
+        return r >= 165 && g >= 165 && b >= 165 && (max - min) <= 45;
+    }
 }

@@ -179,14 +179,14 @@ public sealed class LoginAutomationEngine
                 return StopForSafety(preError);
             }
 
-            // 4. Click ID field, clear, and type username.
+            // 4. Click ID field, verify caret is visible inside ID box, clear, and type username.
             if (!EnsureStillFocused(gameHwnd, out string focusLostId))
             {
                 ReportState(LoginEngineState.Paused, focusLostId);
                 return new LoginRunResult(LoginOutcome.Cancelled, focusLostId);
             }
 
-            ReportState(LoginEngineState.TypingCredentials, $"Typing credentials for {account.Username}...");
+            ReportState(LoginEngineState.TypingCredentials, $"Selecting ID field for {account.Username}...");
             Func<bool> abortCheck = () => ShouldAbort(cancellationToken) || _windowService.GetForegroundWindowHandle() != gameHwnd;
 
             _inputService.LeftClick(detection.IdClickPoint);
@@ -195,6 +195,18 @@ public sealed class LoginAutomationEngine
                 return HandleMidAbort(cancellationToken);
             }
 
+            if (!WaitForCaretInField(gameHwnd, detection.IdFieldRect, timeoutMs: 1200, cancellationToken))
+            {
+                if (ShouldAbort(cancellationToken))
+                {
+                    return CancelResult();
+                }
+
+                ReportState(LoginEngineState.Paused, "Text caret not detected in ID field.");
+                return new LoginRunResult(LoginOutcome.Error, "Text caret not detected in ID field. Nothing was typed.");
+            }
+
+            ReportState(LoginEngineState.TypingCredentials, $"Typing ID for {account.Username}...");
             _inputService.ClearTextField(gameHwnd, abortCheck);
             if (abortCheck())
             {
@@ -207,7 +219,7 @@ public sealed class LoginAutomationEngine
                 return HandleMidAbort(cancellationToken);
             }
 
-            // 5. Mid-check orange error before entering password.
+            // 5. Mid-check orange error before moving to password.
             if (_windowService.TryGetWindowClientBounds(gameHwnd, out Rect2D midBounds))
             {
                 ScreenFrame? midFrame = _screenService.CaptureRegion(midBounds);
@@ -224,12 +236,49 @@ public sealed class LoginAutomationEngine
                 return new LoginRunResult(LoginOutcome.Cancelled, focusLostPw);
             }
 
-            _inputService.LeftClick(detection.PasswordClickPoint);
-            if (abortCheck())
+            // Switch to PW field via Tab (with automatic click fallback) or direct click, then verify caret.
+            bool pwCaretVisible = false;
+            if (config.UseTabToSwitchFields)
             {
-                return HandleMidAbort(cancellationToken);
+                ReportState(LoginEngineState.TypingCredentials, "Switching to PW field (Tab)...");
+                _inputService.PressTab();
+                if (abortCheck())
+                {
+                    return HandleMidAbort(cancellationToken);
+                }
+
+                pwCaretVisible = WaitForCaretInField(gameHwnd, detection.PasswordFieldRect, timeoutMs: 900, cancellationToken);
             }
 
+            if (!pwCaretVisible)
+            {
+                if (abortCheck())
+                {
+                    return HandleMidAbort(cancellationToken);
+                }
+
+                ReportState(LoginEngineState.TypingCredentials, "Clicking PW field...");
+                _inputService.LeftClick(detection.PasswordClickPoint);
+                if (abortCheck())
+                {
+                    return HandleMidAbort(cancellationToken);
+                }
+
+                pwCaretVisible = WaitForCaretInField(gameHwnd, detection.PasswordFieldRect, timeoutMs: 1200, cancellationToken);
+            }
+
+            if (!pwCaretVisible)
+            {
+                if (ShouldAbort(cancellationToken))
+                {
+                    return CancelResult();
+                }
+
+                ReportState(LoginEngineState.Paused, "Text caret not detected in PW field.");
+                return new LoginRunResult(LoginOutcome.Error, "Text caret not detected in PW field. Password was not typed.");
+            }
+
+            ReportState(LoginEngineState.TypingCredentials, $"Typing password for {account.Username}...");
             _inputService.ClearTextField(gameHwnd, abortCheck);
             if (abortCheck())
             {
@@ -242,20 +291,31 @@ public sealed class LoginAutomationEngine
                 return HandleMidAbort(cancellationToken);
             }
 
-            // 6. Submit via Enter.
+            // 6. Submit via Connect button click or Enter key.
             if (!EnsureStillFocused(gameHwnd, out string focusLostSubmit))
             {
                 ReportState(LoginEngineState.Paused, focusLostSubmit);
                 return new LoginRunResult(LoginOutcome.Cancelled, focusLostSubmit);
             }
 
-            _inputService.PressEnter();
+            if (config.UseConnectButtonToSubmit)
+            {
+                _inputService.LeftClick(detection.ConnectButtonClickPoint);
+            }
+            else
+            {
+                _inputService.PressEnter();
+            }
+
             RequestEnsureTopMost?.Invoke();
 
-            // 7. Post-submit verification for orange / failed login messages.
-            ReportState(LoginEngineState.Verifying, "Verifying login response...");
+            // 7. Post-submit verification: ONLY return Succeeded (Done) when the login screen actually fades out
+            //    (turns dark before character select appears) or disappears cleanly without any orange error.
+            ReportState(LoginEngineState.Verifying, "Waiting for login screen to fade out...");
+            double baselineLum = LoginScreenDetector.ComputeSceneMeanLuminance(loginFrame);
             var verifyWatch = Stopwatch.StartNew();
-            int verifyLimitMs = Math.Max(300, config.PostSubmitVerifyMs);
+            int verifyLimitMs = Math.Max(1000, config.PostSubmitVerifyMs);
+            int loginGoneStreak = 0;
             bool didMidOcr = false;
 
             while (verifyWatch.ElapsedMilliseconds < verifyLimitMs)
@@ -265,14 +325,16 @@ public sealed class LoginAutomationEngine
                     return CancelResult();
                 }
 
-                if (!_sleepProvider.Sleep(150, cancellationToken))
+                if (!_sleepProvider.Sleep(120, cancellationToken))
                 {
                     return CancelResult();
                 }
 
                 if (!_windowService.TryGetWindowClientBounds(gameHwnd, out Rect2D verifyBounds))
                 {
-                    break;
+                    // Game window closed or lost: NOT a fade-out success.
+                    ReportState(LoginEngineState.Paused, "Game window closed or unavailable.");
+                    return new LoginRunResult(LoginOutcome.Cancelled, "Game window closed before login faded out.");
                 }
 
                 ScreenFrame? verifyFrame = _screenService.CaptureRegion(verifyBounds);
@@ -281,8 +343,8 @@ public sealed class LoginAutomationEngine
                     continue;
                 }
 
-                bool isFinalWindow = verifyWatch.ElapsedMilliseconds >= verifyLimitMs - 160;
-                bool runOcr = isFinalWindow || (!didMidOcr && verifyWatch.ElapsedMilliseconds >= verifyLimitMs / 2);
+                bool isFinalWindow = verifyWatch.ElapsedMilliseconds >= verifyLimitMs - 200;
+                bool runOcr = isFinalWindow || (!didMidOcr && verifyWatch.ElapsedMilliseconds >= 1200);
                 if (runOcr && !isFinalWindow)
                 {
                     didMidOcr = true;
@@ -294,15 +356,31 @@ public sealed class LoginAutomationEngine
                     return StopForSafety(postError);
                 }
 
-                // If the login dialog disappeared cleanly with no orange error, login was accepted.
+                double currentLum = LoginScreenDetector.ComputeSceneMeanLuminance(verifyFrame);
+                bool fadedDark = currentLum <= 28.0 || (baselineLum >= 50.0 && currentLum <= baselineLum * 0.35);
+                if (fadedDark)
+                {
+                    ReportState(LoginEngineState.Paused, $"Login succeeded (fade-out) for {account.Username}.");
+                    return new LoginRunResult(LoginOutcome.Succeeded, $"Login completed for {account.Username}.");
+                }
+
                 if (!LoginScreenDetector.Detect(verifyFrame).IsDetected)
                 {
-                    break;
+                    loginGoneStreak++;
+                    if (loginGoneStreak >= 2)
+                    {
+                        ReportState(LoginEngineState.Paused, $"Login succeeded for {account.Username}.");
+                        return new LoginRunResult(LoginOutcome.Succeeded, $"Login completed for {account.Username}.");
+                    }
+                }
+                else
+                {
+                    loginGoneStreak = 0;
                 }
             }
 
-            ReportState(LoginEngineState.Paused, $"Login submitted for {account.Username}.");
-            return new LoginRunResult(LoginOutcome.Succeeded, $"Login completed for {account.Username}.");
+            ReportState(LoginEngineState.Paused, "Login screen did not fade out.");
+            return new LoginRunResult(LoginOutcome.TimedOut, "Login screen did not fade out before timeout.");
         }
         catch (OperationCanceledException)
         {
@@ -367,6 +445,34 @@ public sealed class LoginAutomationEngine
 
         message = string.Empty;
         return true;
+    }
+
+    private bool WaitForCaretInField(IntPtr gameHwnd, Rect2D fieldScreenRect, int timeoutMs, CancellationToken cancellationToken)
+    {
+        var watch = Stopwatch.StartNew();
+        while (watch.ElapsedMilliseconds <= timeoutMs)
+        {
+            if (ShouldAbort(cancellationToken) || _windowService.GetForegroundWindowHandle() != gameHwnd)
+            {
+                return false;
+            }
+
+            if (_windowService.TryGetWindowClientBounds(gameHwnd, out Rect2D bounds))
+            {
+                ScreenFrame? frame = _screenService.CaptureRegion(bounds);
+                if (LoginScreenDetector.IsCaretPresentInField(frame, fieldScreenRect))
+                {
+                    return true;
+                }
+            }
+
+            if (!_sleepProvider.Sleep(55, cancellationToken))
+            {
+                return false;
+            }
+        }
+
+        return false;
     }
 
     private bool ShouldAbort(CancellationToken cancellationToken)

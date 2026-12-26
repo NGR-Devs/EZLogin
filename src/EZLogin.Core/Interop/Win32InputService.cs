@@ -179,6 +179,13 @@ public sealed class Win32InputService : IWin32InputService
         }
     }
 
+    public void PressTab()
+    {
+        SendScanAndVk(NativeMethods.VK_TAB, scanCode: 0x0F, keyUp: false, extended: false);
+        Thread.Sleep(30);
+        SendScanAndVk(NativeMethods.VK_TAB, scanCode: 0x0F, keyUp: true, extended: false);
+    }
+
     public void PressEnter()
     {
         SendScanAndVk(NativeMethods.VK_RETURN, scanCode: 0x1C, keyUp: false, extended: false);
