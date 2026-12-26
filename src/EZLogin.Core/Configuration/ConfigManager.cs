@@ -11,28 +11,54 @@ public static class ConfigManager
         PropertyNameCaseInsensitive = true
     };
 
-    public static AppConfig Load(string filePath)
+    public static string GetDefaultConfigFilePath()
+    {
+        string localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        if (string.IsNullOrWhiteSpace(localAppData))
+        {
+            localAppData = AppContext.BaseDirectory;
+        }
+
+        return Path.Combine(localAppData, "EZLogin", "config.json");
+    }
+
+    public static AppConfig Load(string filePath, string? defaultJson = null)
     {
         if (string.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath))
         {
-            var defaults = new AppConfig();
-            defaults.Normalize();
-            return defaults;
+            return LoadFromJson(defaultJson);
         }
 
         try
         {
             string json = File.ReadAllText(filePath, Encoding.UTF8);
-            AppConfig config = JsonSerializer.Deserialize<AppConfig>(json, SerializerOptions) ?? new AppConfig();
-            config.Normalize();
-            return config;
+            return LoadFromJson(json);
         }
         catch
         {
-            var fallback = new AppConfig();
-            fallback.Normalize();
-            return fallback;
+            return LoadFromJson(defaultJson);
         }
+    }
+
+    public static AppConfig LoadFromJson(string? json)
+    {
+        if (!string.IsNullOrWhiteSpace(json))
+        {
+            try
+            {
+                AppConfig config = JsonSerializer.Deserialize<AppConfig>(json, SerializerOptions) ?? new AppConfig();
+                config.Normalize();
+                return config;
+            }
+            catch
+            {
+                // Fall through to built-in defaults.
+            }
+        }
+
+        var fallback = new AppConfig();
+        fallback.Normalize();
+        return fallback;
     }
 
     public static void Save(string filePath, AppConfig config)

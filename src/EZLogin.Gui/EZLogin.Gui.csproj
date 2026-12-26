@@ -21,10 +21,7 @@
   </ItemGroup>
 
   <ItemGroup>
-    <None Update="config.json">
-      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
-      <ExcludeFromSingleFile>true</ExcludeFromSingleFile>
-    </None>
+    <EmbeddedResource Include="config.json" />
   </ItemGroup>
 
   <ItemGroup>

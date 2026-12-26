@@ -1,15 +1,19 @@
 using System.Collections.ObjectModel;
+using System.Diagnostics;
 using System.IO;
+using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using EZLogin.Core.Configuration;
 using EZLogin.Core.Interop;
 using EZLogin.Core.Models;
 using EZLogin.Core.Services;
+using EZLogin.Core.Updates;
 using EZLogin.Gui.Services;
 using EZLogin.Gui.ViewModels;
 
@@ -25,12 +29,14 @@ public partial class MainWindow : Window
     private readonly WindowsOcrService _ocrService;
     private readonly LoginAutomationEngine _engine;
     private readonly WinEventMonitor _winEventMonitor = new();
+    private readonly GitHubUpdateService _updateService = new();
     private readonly DispatcherTimer _topMostTimer;
     private readonly string _configPath;
 
     private AppConfig _config;
     private bool _isLoadingUi;
     private bool _isSafetyStopped;
+    private bool _isCheckingUpdate;
     private string? _lastSafetyErrorSignature;
     private string? _acknowledgedErrorSignature;
     private IntPtr _hwnd;
@@ -49,8 +55,8 @@ public partial class MainWindow : Window
         _screenService = new Win32ScreenService();
         _ocrService = new WindowsOcrService();
 
-        _configPath = Path.Combine(AppContext.BaseDirectory, "config.json");
-        _config = ConfigManager.Load(_configPath);
+        _configPath = ConfigManager.GetDefaultConfigFilePath();
+        _config = ConfigManager.Load(_configPath, LoadEmbeddedConfigJson());
 
         _engine = new LoginAutomationEngine(
             _windowService,
@@ -611,6 +617,91 @@ public partial class MainWindow : Window
         }
 
         TrySaveConfig();
+    }
+
+    private async void BtnCheckUpdates_Click(object sender, RoutedEventArgs e)
+    {
+        if (_isCheckingUpdate)
+        {
+            return;
+        }
+
+        _isCheckingUpdate = true;
+        BtnCheckUpdates.IsEnabled = false;
+        SetFooterStatus("Checking GitHub for updates...", isWarning: false);
+
+        try
+        {
+            UpdateCheckResult result = await _updateService.CheckForUpdatesAsync();
+            if (!string.IsNullOrEmpty(result.ErrorMessage))
+            {
+                SetFooterStatus($"Update check failed: {result.ErrorMessage}", isWarning: true);
+                return;
+            }
+
+            if (result.UpdateAvailable)
+            {
+                ImgUpdateIcon.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/Theme/update.png", UriKind.Absolute));
+                SetFooterStatus($"Update available: {result.TagName} (opening releases...)", isWarning: false);
+                string targetUrl = !string.IsNullOrWhiteSpace(result.AssetDownloadUrl)
+                    ? result.AssetDownloadUrl
+                    : result.ReleaseUrl;
+                try
+                {
+                    _ = Process.Start(new ProcessStartInfo(targetUrl) { UseShellExecute = true });
+                }
+                catch
+                {
+                    // Ignore shell launch errors.
+                }
+            }
+            else
+            {
+                ImgUpdateIcon.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/Theme/updated.png", UriKind.Absolute));
+                SetFooterStatus($"Up to date (v{result.CurrentVersion.Major}.{result.CurrentVersion.Minor}.{result.CurrentVersion.Build}).", isWarning: false);
+            }
+        }
+        finally
+        {
+            BtnCheckUpdates.IsEnabled = true;
+            _isCheckingUpdate = false;
+        }
+    }
+
+    private void BtnAbout_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new AboutDialog { Owner = this };
+        _ = dialog.ShowDialog();
+        EnsureTopMostSafe();
+    }
+
+    private static string? LoadEmbeddedConfigJson()
+    {
+        try
+        {
+            Assembly assembly = Assembly.GetExecutingAssembly();
+            string? resourceName = assembly
+                .GetManifestResourceNames()
+                .FirstOrDefault(static n => n.EndsWith("config.json", StringComparison.OrdinalIgnoreCase));
+
+            if (resourceName is null)
+            {
+                return null;
+            }
+
+            using Stream? stream = assembly.GetManifestResourceStream(resourceName);
+            if (stream is null)
+            {
+                return null;
+            }
+
+            using var reader = new StreamReader(stream);
+            return reader.ReadToEnd();
+        }
+        catch
+        {
+            return null;
+        }
     }
 
     private void TrySaveConfig()

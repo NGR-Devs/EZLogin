@@ -1,0 +1,72 @@
+<Window x:Class="EZLogin.Gui.AboutDialog"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="About EZLogin"
+        Width="332"
+        SizeToContent="Height"
+        WindowStyle="None"
+        ResizeMode="NoResize"
+        Topmost="True"
+        Background="#0D0D0C"
+        WindowStartupLocation="CenterOwner"
+        SnapsToDevicePixels="True"
+        UseLayoutRounding="True"
+        KeyDown="Window_KeyDown">
+    <Border BorderBrush="#7A6B4A" BorderThickness="1.5" Background="#0D0D0B">
+        <Border BorderBrush="#3A3429" BorderThickness="1" Background="{StaticResource StoneTileBrush}" Padding="18">
+            <StackPanel>
+                <Image Source="pack://application:,,,/Assets/Theme/ezlogin_logo.png"
+                       Height="46"
+                       HorizontalAlignment="Center"
+                       Stretch="Uniform"
+                       RenderOptions.BitmapScalingMode="HighQuality"
+                       Margin="0,0,0,8" />
+
+                <TextBlock x:Name="TxtVersion"
+                           Text="v1.0.2"
+                           FontSize="12"
+                           FontWeight="Bold"
+                           Foreground="{StaticResource GoldBorder}"
+                           HorizontalAlignment="Center"
+                           Margin="0,0,0,10" />
+
+                <TextBlock Text="Compact auto-login companion for Origin Online / Silkroad with caret verification, orange error safety stops, and AES-256-GCM encrypted account storage."
+                           FontSize="11"
+                           Foreground="{StaticResource IvoryText}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,0,0,12" />
+
+                <Border Background="#14120E"
+                        BorderBrush="#4B402E"
+                        BorderThickness="1"
+                        Padding="10,8"
+                        Margin="0,0,0,12">
+                    <StackPanel>
+                        <TextBlock FontSize="11" Foreground="{StaticResource MutedText}" TextAlignment="Center">
+                            <Run Text="Author: " /><Run Text="NGR-Devs (Irving N.)" Foreground="{StaticResource GoldBorder}" FontWeight="SemiBold" />
+                        </TextBlock>
+                        <TextBlock FontSize="10.5" Foreground="{StaticResource MutedText}" TextAlignment="Center" Margin="0,4,0,0">
+                            <Run Text="UI Theme: " /><Run Text="Shared Silkroad assets from LazyGrind" Foreground="#D8CCB0" />
+                        </TextBlock>
+                        <TextBlock FontSize="10.5" Foreground="{StaticResource MutedText}" TextAlignment="Center" Margin="0,4,0,0">
+                            <Run Text="Vault: " /><Run Text="%LocalAppData%\EZLogin\accounts.dat" Foreground="#D8CCB0" />
+                        </TextBlock>
+                    </StackPanel>
+                </Border>
+
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                    <Button Content="GitHub"
+                            Style="{StaticResource SilkBtnSmall}"
+                            Width="90"
+                            Margin="0,0,10,0"
+                            Click="BtnGitHub_Click" />
+                    <Button Content="Close"
+                            Style="{StaticResource SilkBtnMediumPrimary}"
+                            Width="96"
+                            Click="BtnClose_Click" />
+                </StackPanel>
+            </StackPanel>
+        </Border>
+    </Border>
+</Window>
