@@ -1,0 +1,13 @@
+bin/
+obj/
+.vs/
+artifacts/
+dist/
+*.user
+*.suo
+*.log
+accounts.dat
+accounts.dat.tmp
+*.tmp
+.DS_Store
+Thumbs.db

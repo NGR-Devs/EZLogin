@@ -1,0 +1,69 @@
+name: Build and Test EZLogin
+
+on:
+  push:
+    branches: [ main ]
+    tags: [ "v*" ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-x64:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup .NET 8 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Restore dependencies
+        run: dotnet restore EZLogin.sln
+
+      - name: Resolve build version from tag
+        id: ver
+        shell: pwsh
+        run: |
+          if ($env:GITHUB_REF -like "refs/tags/v*") {
+            $v = $env:GITHUB_REF_NAME.TrimStart('v', 'V').Split('-')[0]
+            "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          } else {
+            [xml]$props = Get-Content Directory.Build.props
+            $v = $props.Project.PropertyGroup.Version
+            "version=$v" | Out-File -FilePath $env:GITHUB_OUTPUT -Append
+          }
+
+      - name: Build solution
+        run: dotnet build EZLogin.sln --configuration Release --no-restore -p:Version=${{ steps.ver.outputs.version }} -p:AssemblyVersion=${{ steps.ver.outputs.version }}.0 -p:FileVersion=${{ steps.ver.outputs.version }}.0 -p:InformationalVersion=${{ steps.ver.outputs.version }}
+
+      - name: Run unit tests
+        run: dotnet test EZLogin.sln --configuration Release --no-build --verbosity normal
+
+      - name: Publish framework-dependent win-x64 single file
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: dotnet publish src/EZLogin.Gui/EZLogin.Gui.csproj -c Release -r win-x64 -p:SelfContained=false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:Version=${{ steps.ver.outputs.version }} -p:AssemblyVersion=${{ steps.ver.outputs.version }}.0 -p:FileVersion=${{ steps.ver.outputs.version }}.0 -p:InformationalVersion=${{ steps.ver.outputs.version }} -o artifacts/net8
+
+      - name: Publish self-contained win-x64 single file
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        run: dotnet publish src/EZLogin.Gui/EZLogin.Gui.csproj -c Release -r win-x64 -p:SelfContained=true -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:Version=${{ steps.ver.outputs.version }} -p:AssemblyVersion=${{ steps.ver.outputs.version }}.0 -p:FileVersion=${{ steps.ver.outputs.version }}.0 -p:InformationalVersion=${{ steps.ver.outputs.version }} -o artifacts/standalone
+
+      - name: Package ZIP artifacts
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        shell: pwsh
+        run: |
+          Compress-Archive -Path artifacts/net8/* -DestinationPath EZLogin-win-x64-net8.zip -Force
+          Compress-Archive -Path artifacts/standalone/* -DestinationPath EZLogin-win-x64-standalone.zip -Force
+
+      - name: Create GitHub Release for tag
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: pwsh
+        run: |
+          $tag = $env:GITHUB_REF_NAME
+          gh release create $tag EZLogin-win-x64-net8.zip EZLogin-win-x64-standalone.zip --title "EZLogin $tag" --generate-notes

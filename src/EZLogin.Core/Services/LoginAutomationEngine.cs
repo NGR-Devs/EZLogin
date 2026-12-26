@@ -1,0 +1,381 @@
+using System.Diagnostics;
+using EZLogin.Core.Abstractions;
+using EZLogin.Core.Configuration;
+using EZLogin.Core.Models;
+
+namespace EZLogin.Core.Services;
+
+public sealed class LoginAutomationEngine
+{
+    private readonly IWin32WindowService _windowService;
+    private readonly IWin32InputService _inputService;
+    private readonly IWin32ScreenService _screenService;
+    private readonly ITextOcrService? _ocrService;
+    private readonly ISleepProvider _sleepProvider;
+
+    public LoginAutomationEngine(
+        IWin32WindowService windowService,
+        IWin32InputService inputService,
+        IWin32ScreenService screenService,
+        ISleepProvider sleepProvider,
+        ITextOcrService? ocrService = null)
+    {
+        _windowService = windowService ?? throw new ArgumentNullException(nameof(windowService));
+        _inputService = inputService ?? throw new ArgumentNullException(nameof(inputService));
+        _screenService = screenService ?? throw new ArgumentNullException(nameof(screenService));
+        _sleepProvider = sleepProvider ?? throw new ArgumentNullException(nameof(sleepProvider));
+        _ocrService = ocrService;
+    }
+
+    public event Action<LoginEngineState, string>? StateChanged;
+
+    public event Action? RequestEnsureTopMost;
+
+    public LoginRunResult RunLogin(
+        AccountEntry account,
+        AppConfig config,
+        IntPtr preferredGameHwnd,
+        string? acknowledgedErrorSignature,
+        CancellationToken cancellationToken,
+        Action<Rect2D>? ensureNotObstructing = null)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(config);
+
+        try
+        {
+            if (ShouldAbort(cancellationToken))
+            {
+                return CancelResult();
+            }
+
+            // 1. Acquire / optionally focus the game window.
+            IntPtr gameHwnd = IntPtr.Zero;
+            if (config.AutoFocusGame
+                && _windowService.TryFindGameWindow(
+                    config.GameWindowTitleKeywords,
+                    config.GameProcessNames,
+                    preferredGameHwnd,
+                    out IntPtr foundHwnd,
+                    out _))
+            {
+                ReportState(LoginEngineState.FocusingGame, "Focusing game window...");
+                _ = _windowService.TryFocusWindow(foundHwnd);
+                RequestEnsureTopMost?.Invoke();
+
+                var focusWatch = Stopwatch.StartNew();
+                while (focusWatch.ElapsedMilliseconds < 600)
+                {
+                    if (ShouldAbort(cancellationToken))
+                    {
+                        return CancelResult();
+                    }
+
+                    if (_windowService.GetForegroundWindowHandle() == foundHwnd)
+                    {
+                        gameHwnd = foundHwnd;
+                        break;
+                    }
+
+                    if (!_sleepProvider.Sleep(50, cancellationToken))
+                    {
+                        return CancelResult();
+                    }
+                }
+            }
+
+            if (gameHwnd == IntPtr.Zero)
+            {
+                ReportState(LoginEngineState.WaitingForGame, "Waiting for game window focus...");
+                while (true)
+                {
+                    if (ShouldAbort(cancellationToken))
+                    {
+                        return CancelResult();
+                    }
+
+                    IntPtr fg = _windowService.GetForegroundWindowHandle();
+                    if (fg != IntPtr.Zero
+                        && _windowService.IsWindowLikelyGame(
+                            fg,
+                            config.GameWindowTitleKeywords,
+                            config.GameProcessNames,
+                            allowAnyNonShellFallback: true)
+                        && _windowService.TryGetWindowClientBounds(fg, out Rect2D fgBounds))
+                    {
+                        ScreenFrame? probe = _screenService.CaptureRegion(fgBounds);
+                        if (LoginScreenDetector.Detect(probe).IsDetected)
+                        {
+                            gameHwnd = fg;
+                            break;
+                        }
+                    }
+
+                    if (!_sleepProvider.Sleep(60, cancellationToken))
+                    {
+                        return CancelResult();
+                    }
+                }
+            }
+
+            // 2. Detect ID & PW fields.
+            ReportState(LoginEngineState.DetectingFields, "Detecting login fields...");
+            var detectWatch = Stopwatch.StartNew();
+            LoginDetectionResult detection = LoginDetectionResult.NotDetected;
+            ScreenFrame? loginFrame = null;
+
+            while (detectWatch.ElapsedMilliseconds <= config.FieldDetectTimeoutMs)
+            {
+                if (ShouldAbort(cancellationToken))
+                {
+                    return CancelResult();
+                }
+
+                if (_windowService.GetForegroundWindowHandle() != gameHwnd)
+                {
+                    ReportState(LoginEngineState.Paused, "Game lost focus during field detection.");
+                    return new LoginRunResult(LoginOutcome.Cancelled, "Game window lost focus.");
+                }
+
+                if (!_windowService.TryGetWindowClientBounds(gameHwnd, out Rect2D bounds))
+                {
+                    if (!_sleepProvider.Sleep(100, cancellationToken))
+                    {
+                        return CancelResult();
+                    }
+
+                    continue;
+                }
+
+                loginFrame = _screenService.CaptureRegion(bounds);
+                detection = LoginScreenDetector.Detect(loginFrame);
+                if (detection.IsDetected)
+                {
+                    break;
+                }
+
+                if (!_sleepProvider.Sleep(100, cancellationToken))
+                {
+                    return CancelResult();
+                }
+            }
+
+            if (!detection.IsDetected || loginFrame is null)
+            {
+                ReportState(LoginEngineState.Paused, "Could not detect ID/PW fields.");
+                return new LoginRunResult(LoginOutcome.TimedOut, "Login fields not detected.");
+            }
+
+            if (ensureNotObstructing is not null)
+            {
+                ensureNotObstructing(detection.FieldsUnion);
+                RequestEnsureTopMost?.Invoke();
+            }
+
+            // 3. Pre-type safety check for existing orange error message.
+            OrangeErrorResult preError = OrangeErrorDetector.DetectWithOcr(loginFrame, _ocrService);
+            if (IsBlockingError(preError, acknowledgedErrorSignature))
+            {
+                return StopForSafety(preError);
+            }
+
+            // 4. Click ID field, clear, and type username.
+            if (!EnsureStillFocused(gameHwnd, out string focusLostId))
+            {
+                ReportState(LoginEngineState.Paused, focusLostId);
+                return new LoginRunResult(LoginOutcome.Cancelled, focusLostId);
+            }
+
+            ReportState(LoginEngineState.TypingCredentials, $"Typing credentials for {account.Username}...");
+            Func<bool> abortCheck = () => ShouldAbort(cancellationToken) || _windowService.GetForegroundWindowHandle() != gameHwnd;
+
+            _inputService.LeftClick(detection.IdClickPoint);
+            if (abortCheck())
+            {
+                return HandleMidAbort(cancellationToken);
+            }
+
+            _inputService.ClearTextField(gameHwnd, abortCheck);
+            if (abortCheck())
+            {
+                return HandleMidAbort(cancellationToken);
+            }
+
+            _inputService.TypeText(gameHwnd, account.Username, config.TypingDelayMs, abortCheck);
+            if (abortCheck())
+            {
+                return HandleMidAbort(cancellationToken);
+            }
+
+            // 5. Mid-check orange error before entering password.
+            if (_windowService.TryGetWindowClientBounds(gameHwnd, out Rect2D midBounds))
+            {
+                ScreenFrame? midFrame = _screenService.CaptureRegion(midBounds);
+                OrangeErrorResult midError = OrangeErrorDetector.DetectVisual(midFrame);
+                if (IsBlockingError(midError, acknowledgedErrorSignature))
+                {
+                    return StopForSafety(midError);
+                }
+            }
+
+            if (!EnsureStillFocused(gameHwnd, out string focusLostPw))
+            {
+                ReportState(LoginEngineState.Paused, focusLostPw);
+                return new LoginRunResult(LoginOutcome.Cancelled, focusLostPw);
+            }
+
+            _inputService.LeftClick(detection.PasswordClickPoint);
+            if (abortCheck())
+            {
+                return HandleMidAbort(cancellationToken);
+            }
+
+            _inputService.ClearTextField(gameHwnd, abortCheck);
+            if (abortCheck())
+            {
+                return HandleMidAbort(cancellationToken);
+            }
+
+            _inputService.TypeText(gameHwnd, account.Password, config.TypingDelayMs, abortCheck);
+            if (abortCheck())
+            {
+                return HandleMidAbort(cancellationToken);
+            }
+
+            // 6. Submit via Enter.
+            if (!EnsureStillFocused(gameHwnd, out string focusLostSubmit))
+            {
+                ReportState(LoginEngineState.Paused, focusLostSubmit);
+                return new LoginRunResult(LoginOutcome.Cancelled, focusLostSubmit);
+            }
+
+            _inputService.PressEnter();
+            RequestEnsureTopMost?.Invoke();
+
+            // 7. Post-submit verification for orange / failed login messages.
+            ReportState(LoginEngineState.Verifying, "Verifying login response...");
+            var verifyWatch = Stopwatch.StartNew();
+            int verifyLimitMs = Math.Max(300, config.PostSubmitVerifyMs);
+            bool didMidOcr = false;
+
+            while (verifyWatch.ElapsedMilliseconds < verifyLimitMs)
+            {
+                if (ShouldAbort(cancellationToken))
+                {
+                    return CancelResult();
+                }
+
+                if (!_sleepProvider.Sleep(150, cancellationToken))
+                {
+                    return CancelResult();
+                }
+
+                if (!_windowService.TryGetWindowClientBounds(gameHwnd, out Rect2D verifyBounds))
+                {
+                    break;
+                }
+
+                ScreenFrame? verifyFrame = _screenService.CaptureRegion(verifyBounds);
+                if (verifyFrame is null)
+                {
+                    continue;
+                }
+
+                bool isFinalWindow = verifyWatch.ElapsedMilliseconds >= verifyLimitMs - 160;
+                bool runOcr = isFinalWindow || (!didMidOcr && verifyWatch.ElapsedMilliseconds >= verifyLimitMs / 2);
+                if (runOcr && !isFinalWindow)
+                {
+                    didMidOcr = true;
+                }
+
+                OrangeErrorResult postError = OrangeErrorDetector.DetectWithOcr(verifyFrame, _ocrService, forceOcr: runOcr);
+                if (postError.Detected)
+                {
+                    return StopForSafety(postError);
+                }
+
+                // If the login dialog disappeared cleanly with no orange error, login was accepted.
+                if (!LoginScreenDetector.Detect(verifyFrame).IsDetected)
+                {
+                    break;
+                }
+            }
+
+            ReportState(LoginEngineState.Paused, $"Login submitted for {account.Username}.");
+            return new LoginRunResult(LoginOutcome.Succeeded, $"Login completed for {account.Username}.");
+        }
+        catch (OperationCanceledException)
+        {
+            return CancelResult();
+        }
+        catch (Exception ex)
+        {
+            ReportState(LoginEngineState.Paused, $"Login error: {ex.Message}");
+            return new LoginRunResult(LoginOutcome.Error, ex.Message);
+        }
+    }
+
+    private static bool IsBlockingError(OrangeErrorResult result, string? acknowledgedSignature)
+    {
+        if (!result.Detected)
+        {
+            return false;
+        }
+
+        if (string.IsNullOrEmpty(acknowledgedSignature))
+        {
+            return true;
+        }
+
+        return !string.Equals(result.SignatureHash, acknowledgedSignature, StringComparison.Ordinal);
+    }
+
+    private LoginRunResult StopForSafety(OrangeErrorResult error)
+    {
+        string detail = string.IsNullOrWhiteSpace(error.Reason)
+            ? "Orange error message detected."
+            : error.Reason;
+
+        ReportState(LoginEngineState.StoppedForSafety, $"Stopped for safety: {detail}");
+        return new LoginRunResult(LoginOutcome.SafetyStopped, detail, error);
+    }
+
+    private LoginRunResult CancelResult()
+    {
+        ReportState(LoginEngineState.Paused, "Cancelled.");
+        return new LoginRunResult(LoginOutcome.Cancelled, "Login cancelled.");
+    }
+
+    private LoginRunResult HandleMidAbort(CancellationToken cancellationToken)
+    {
+        if (ShouldAbort(cancellationToken))
+        {
+            return CancelResult();
+        }
+
+        ReportState(LoginEngineState.Paused, "Game lost focus.");
+        return new LoginRunResult(LoginOutcome.Cancelled, "Game window lost focus.");
+    }
+
+    private bool EnsureStillFocused(IntPtr gameHwnd, out string message)
+    {
+        if (_windowService.GetForegroundWindowHandle() != gameHwnd)
+        {
+            message = "Game window lost focus.";
+            return false;
+        }
+
+        message = string.Empty;
+        return true;
+    }
+
+    private bool ShouldAbort(CancellationToken cancellationToken)
+    {
+        return cancellationToken.IsCancellationRequested || _inputService.IsEscapeKeyDown();
+    }
+
+    private void ReportState(LoginEngineState state, string message)
+    {
+        StateChanged?.Invoke(state, message);
+    }
+}

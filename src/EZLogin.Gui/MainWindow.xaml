@@ -1,0 +1,303 @@
+<Window x:Class="EZLogin.Gui.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="EZLogin"
+        Icon="pack://application:,,,/Assets/Theme/app_icon.png"
+        Width="372"
+        Height="596"
+        MinWidth="348"
+        MinHeight="460"
+        WindowStyle="None"
+        Topmost="True"
+        Background="#0D0D0C"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
+        ForceCursor="True"
+        PreviewKeyDown="Window_PreviewKeyDown"
+        Deactivated="Window_Deactivated"
+        Closing="Window_Closing">
+    <WindowChrome.WindowChrome>
+        <WindowChrome CaptionHeight="0"
+                      GlassFrameThickness="0"
+                      ResizeBorderThickness="5" />
+    </WindowChrome.WindowChrome>
+
+    <Border BorderBrush="#7A6542" BorderThickness="2" Background="#0D0D0B">
+        <Border BorderBrush="#3B3325" BorderThickness="1" Background="{StaticResource StoneTileBrush}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="28" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <!-- Row 0: Authentic Silkroad Window Title Bar -->
+                <Border Grid.Row="0"
+                        Background="#12100C"
+                        BorderBrush="#5B4D33"
+                        BorderThickness="0,0,0,1"
+                        Padding="8,0"
+                        MouseLeftButtonDown="TitleBar_MouseLeftButtonDown">
+                    <Grid>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Image Source="pack://application:,,,/Assets/Theme/app_icon.png"
+                                   Width="18"
+                                   Height="18"
+                                   Stretch="Uniform"
+                                   Margin="0,0,7,0" />
+                            <TextBlock Text="EZLogin"
+                                       FontWeight="Bold"
+                                       FontSize="12.5"
+                                       Foreground="{StaticResource GoldBorder}"
+                                       VerticalAlignment="Center" />
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Style="{StaticResource TitleMinimizeButton}"
+                                    ToolTip="Minimize"
+                                    Margin="0,0,4,0"
+                                    Click="BtnMinimizeWindow_Click" />
+                            <Button Style="{StaticResource TitleCloseButton}"
+                                    ToolTip="Close"
+                                    Click="BtnCloseWindow_Click" />
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- Row 1: Ornamental EZLogin Logo Plate & Clickable Status Badge -->
+                <Grid Grid.Row="1" Margin="8,6,8,4">
+                    <Border Background="{StaticResource TextDialogBrush}"
+                            BorderBrush="#6F5E3F"
+                            BorderThickness="1"
+                            Padding="10,7">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+
+                            <Image Grid.Column="0"
+                                   Source="pack://application:,,,/Assets/Theme/ezlogin_logo.png"
+                                   Height="38"
+                                   HorizontalAlignment="Left"
+                                   VerticalAlignment="Center"
+                                   Stretch="Uniform"
+                                   RenderOptions.BitmapScalingMode="HighQuality"
+                                   Margin="0,0,8,0" />
+
+                            <Border x:Name="StatusBadge"
+                                    Grid.Column="1"
+                                    Background="#18140F"
+                                    BorderBrush="#B78D44"
+                                    BorderThickness="1.2"
+                                    CornerRadius="3"
+                                    Padding="10,4"
+                                    VerticalAlignment="Center"
+                                    Cursor="Hand"
+                                    ToolTip="Click while active to cancel, or while Stopped to reset safety lock"
+                                    MouseLeftButtonUp="StatusBadge_MouseLeftButtonUp">
+                                <TextBlock FontSize="12" VerticalAlignment="Center">
+                                    <Run Text="Status: " Foreground="#E7DFCE" /><Run x:Name="RunStatusText" Text="Paused" Foreground="{StaticResource AmberNoticeText}" FontWeight="Bold" />
+                                </TextBlock>
+                            </Border>
+                        </Grid>
+                    </Border>
+
+                    <!-- Subtle Gold Corner Brackets -->
+                    <Path Data="M 0,10 L 0,0 L 10,0" Stroke="#C9A761" StrokeThickness="1.5" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
+                    <Path Data="M 0,0 L 10,0 L 10,10" Stroke="#C9A761" StrokeThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" />
+                    <Path Data="M 0,0 L 0,10 L 10,10" Stroke="#C9A761" StrokeThickness="1.5" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False" />
+                    <Path Data="M 0,10 L 10,10 L 10,0" Stroke="#C9A761" StrokeThickness="1.5" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False" />
+                </Grid>
+
+                <!-- Row 2: Compact Option Strip -->
+                <Border Grid.Row="2"
+                        Margin="8,0,8,4"
+                        Padding="8,4"
+                        Background="#14120E"
+                        BorderBrush="#4B402E"
+                        BorderThickness="1">
+                    <Grid>
+                        <CheckBox x:Name="ChkAutoFocusGame"
+                                  Content="Auto-focus game window"
+                                  FontSize="11.5"
+                                  Foreground="{StaticResource IvoryText}"
+                                  ToolTip="Automatically restore and focus the Origin Online / Silkroad window if open"
+                                  Checked="ChkAutoFocusGame_Changed"
+                                  Unchecked="ChkAutoFocusGame_Changed" />
+                        <TextBlock Text="ESC: Stop"
+                                   FontSize="10.5"
+                                   Foreground="{StaticResource MutedText}"
+                                   HorizontalAlignment="Right"
+                                   VerticalAlignment="Center" />
+                    </Grid>
+                </Border>
+
+                <!-- Row 3: Ornamental Accounts Table -->
+                <Grid Grid.Row="3" Margin="8,2,8,6">
+                    <Border BorderBrush="#766341" BorderThickness="1.5" Background="#141310">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="28" />
+                                <RowDefinition Height="*" />
+                            </Grid.RowDefinitions>
+
+                            <!-- Table Header Row -->
+                            <Border Grid.Row="0"
+                                    Background="{StaticResource TableHeaderBrush}"
+                                    BorderBrush="#6D5A3B"
+                                    BorderThickness="0,0,0,1">
+                                <Grid Margin="0,0,16,0">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="40" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="*" />
+                                        <ColumnDefinition Width="96" />
+                                    </Grid.ColumnDefinitions>
+
+                                    <Border Grid.Column="0" BorderBrush="#4C402D" BorderThickness="0,0,1,0" />
+                                    <Border Grid.Column="1" BorderBrush="#4C402D" BorderThickness="0,0,1,0">
+                                        <TextBlock Text="ID"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#DFC58A"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <Border Grid.Column="2" BorderBrush="#4C402D" BorderThickness="0,0,1,0">
+                                        <TextBlock Text="Password"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#DFC58A"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                    <Border Grid.Column="3">
+                                        <TextBlock Text="Action"
+                                                   FontSize="12"
+                                                   FontWeight="SemiBold"
+                                                   Foreground="#DFC58A"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center" />
+                                    </Border>
+                                </Grid>
+                            </Border>
+
+                            <!-- Scrollable Account List with Ruled Lines -->
+                            <ScrollViewer Grid.Row="1"
+                                          VerticalScrollBarVisibility="Visible"
+                                          HorizontalScrollBarVisibility="Disabled"
+                                          Background="{StaticResource AccountRowsRuledBrush}">
+                                <Grid>
+                                    <ItemsControl x:Name="AccountsList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <Border Height="38"
+                                                        Background="Transparent"
+                                                        BorderBrush="#2E2920"
+                                                        BorderThickness="0,0,0,1"
+                                                        MouseLeftButtonDown="AccountRow_MouseLeftButtonDown"
+                                                        ToolTip="Double-click row to edit account">
+                                                    <Grid>
+                                                        <Grid.ColumnDefinitions>
+                                                            <ColumnDefinition Width="40" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="*" />
+                                                            <ColumnDefinition Width="96" />
+                                                        </Grid.ColumnDefinitions>
+
+                                                        <CheckBox Grid.Column="0"
+                                                                  IsChecked="{Binding IsSelected, Mode=TwoWay}"
+                                                                  HorizontalAlignment="Center"
+                                                                  VerticalAlignment="Center" />
+
+                                                        <TextBlock Grid.Column="1"
+                                                                   Text="{Binding Username}"
+                                                                   FontSize="12.5"
+                                                                   Foreground="#EFE8D8"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="4,0" />
+
+                                                        <TextBlock Grid.Column="2"
+                                                                   Text="{Binding MaskedPassword}"
+                                                                   FontSize="11.5"
+                                                                   Foreground="#E4DAC3"
+                                                                   HorizontalAlignment="Center"
+                                                                   VerticalAlignment="Center"
+                                                                   Margin="4,0" />
+
+                                                        <Button Grid.Column="3"
+                                                                Style="{StaticResource SilkBtnAction}"
+                                                                Content="{Binding ButtonLabel}"
+                                                                Tag="{Binding Id}"
+                                                                Click="BtnAccountAction_Click" />
+                                                    </Grid>
+                                                </Border>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+
+                                    <TextBlock x:Name="TxtEmptyHint"
+                                               Text="No accounts yet. Click + Add to begin."
+                                               FontSize="11.5"
+                                               Foreground="#8A8270"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Top"
+                                               Margin="0,12,0,0"
+                                               IsHitTestVisible="False" />
+                                </Grid>
+                            </ScrollViewer>
+                        </Grid>
+                    </Border>
+
+                    <!-- Ornamental Corner Brackets on Table -->
+                    <Path Data="M 0,11 L 0,0 L 11,0" Stroke="#C9A761" StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Top" IsHitTestVisible="False" />
+                    <Path Data="M 0,0 L 11,0 L 11,11" Stroke="#C9A761" StrokeThickness="1.6" HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False" />
+                    <Path Data="M 0,0 L 0,11 L 11,11" Stroke="#C9A761" StrokeThickness="1.6" HorizontalAlignment="Left" VerticalAlignment="Bottom" IsHitTestVisible="False" />
+                    <Path Data="M 0,11 L 11,11 L 11,0" Stroke="#C9A761" StrokeThickness="1.6" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False" />
+                </Grid>
+
+                <!-- Row 4: Centered + Add and - Delete Action Buttons -->
+                <Grid Grid.Row="4" Margin="14,2,14,10">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="26" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+
+                    <Button Grid.Column="1"
+                            Content="+ Add"
+                            Style="{StaticResource SilkBtnMedium}"
+                            Width="122"
+                            Click="BtnAddAccount_Click" />
+
+                    <Button Grid.Column="3"
+                            Content="− Delete"
+                            Style="{StaticResource SilkBtnMedium}"
+                            Width="122"
+                            Click="BtnDeleteSelected_Click" />
+                </Grid>
+
+                <!-- Row 5: Bottom Status Bar -->
+                <Border Grid.Row="5"
+                        Background="#0F0D0A"
+                        BorderBrush="#5B4D33"
+                        BorderThickness="0,1,0,0"
+                        Padding="8,5">
+                    <TextBlock x:Name="TxtFooterStatus"
+                               Text="Ready | Click Login to auto-fill credentials"
+                               FontSize="11"
+                               Foreground="#CFC3A6"
+                               TextTrimming="CharacterEllipsis" />
+                </Border>
+            </Grid>
+        </Border>
+    </Border>
+</Window>

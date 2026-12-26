@@ -1,0 +1,18 @@
+{
+  "AutoFocusGame": true,
+  "GameWindowTitleKeywords": [
+    "Origin Online",
+    "Silkroad",
+    "SRO_Client"
+  ],
+  "GameProcessNames": [
+    "sro_client",
+    "Origin",
+    "OriginOnline"
+  ],
+  "TypingDelayMs": 18,
+  "PostSubmitVerifyMs": 1800,
+  "FieldDetectTimeoutMs": 3000,
+  "WindowLeft": null,
+  "WindowTop": null
+}
