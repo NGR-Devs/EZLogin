@@ -1,28 +1,31 @@
 # EZLogin
 
-Utilidad compacta de inicio de sesión rápido para Origin Online / Silkroad, diseñada con la misma estética visual de **LazyGrind**.
+Compact auto-login utility for Origin Online / Silkroad with a classic dark-gold interface.
 
-## Características principales
+## Features
 
-- **Interfaz compacta estilo Silkroad**: reutiliza las texturas oscuras de piedra, marcos dorados, botones de latón, barra de desplazamiento y cursor de LazyGrind.
-- **Gestión segura de cuentas**: añade, edita (doble clic) y elimina cuentas múltiples. Las credenciales se cifran localmente con **AES-256-GCM + PBKDF2-SHA256** (`%LocalAppData%\EZLogin\accounts.dat`), sin contraseñas en texto plano en disco.
-- **Detección automática de campos `ID` y `PW`**: localiza visualmente ambos campos en la ventana del juego en múltiples resoluciones, limpia cualquier texto previo, escribe ID y contraseña y presiona `Enter`.
-- **Estado de botón interactivo**:
-  - Al completarse el inicio de sesión sin errores, el programa queda en **Paused** y el botón de la cuenta cambia a borde verde y texto **`Done`**.
-  - Al hacer clic de nuevo sobre **`Done`**, vuelve a **`Login`** sin reintentar el inicio de sesión.
-  - Al hacer clic en **`Login`** de otra cuenta, la cuenta anterior vuelve automáticamente a **`Login`**.
-- **Siempre visible (`Topmost`) sin robar foco**: se mantiene por encima de la ventana del juego usando `SetWindowPos` con `SWP_NOACTIVATE`.
-- **Enfoque configurable**: espera a que el usuario enfoque el juego o, con **Auto-focus game** activado, enfoca automáticamente la ventana si está abierta.
-- **Parada de seguridad por errores en naranja**: si detecta `"password entry has failed"` u otro mensaje de error en letras naranjas en la barra inferior antes de escribir o después de enviar `Enter` (mediante detección visual y WinRT OCR), se detiene inmediatamente y deja el botón en **`Login`**.
-- **Cancelación rápida**: pulsa `ESC` o haz clic en el indicador de estado superior para cancelar o limpiar el bloqueo de seguridad.
+- **Encrypted Account Vault**: add, edit (double-click), and delete multiple accounts. Credentials are encrypted locally with **AES-256-GCM + PBKDF2-SHA256** (`%LocalAppData%\EZLogin\accounts.dat`), never stored in plaintext.
+- **Embedded Configuration**: default `config.json` is compiled directly inside the executable; user preferences persist to `%LocalAppData%\EZLogin\config.json`.
+- **Smart Caret Detection & Field Filling**:
+  - Waits at least 1 second after focusing the game window so input settles.
+  - Detects the blinking text caret (`|`) in either `ID` or `PW` (pressing `Tab` or clicking if needed).
+  - Fills whichever field currently holds the caret first, then switches to the other field and verifies the caret before typing.
+  - Submits via `Enter` or by left-clicking the **`Connect`** button (configurable).
+- **Accurate `Done` State**:
+  - Marks the account button green **`Done`** only when the login screen actually fades out / leaves the login dialog cleanly.
+  - Clicking **`Done`** resets it to **`Login`**. Clicking another account resets the previous one automatically.
+- **Always-On-Top Without Stealing Focus**: stays above the game window using `SetWindowPos` with `SWP_NOACTIVATE`.
+- **Safety Stop**: stops immediately on orange error messages (e.g., `"password entry has failed"`) via visual detection and WinRT OCR, unless the login has already advanced past the login screen.
+- **Auto-Update & About**: built-in GitHub release checker and About dialog in the title bar.
+- **Quick Cancel**: press `ESC` or click the status badge to cancel at any time.
 
-## Estructura del proyecto
+## Project Structure
 
-- `src/EZLogin.Core`: modelos, abstracciones, configuración, almacén cifrado, Win32 Interop, detectores visuales (`LoginScreenDetector`, `OrangeErrorDetector`), máquina de estados y motor de automatización.
-- `src/EZLogin.Gui`: aplicación WPF (`net8.0-windows10.0.19041.0`) con recursos gráficos Silkroad y OCR WinRT.
-- `tests/EZLogin.Core.Tests`: pruebas unitarias (`xUnit`).
+- `src/EZLogin.Core`: models, abstractions, config, AES-256-GCM vault, Win32 interop, visual detectors, state machine, automation engine, and GitHub updater.
+- `src/EZLogin.Gui`: WPF desktop application (`net8.0-windows10.0.19041.0`) with embedded config and WinRT OCR.
+- `tests/EZLogin.Core.Tests`: `xUnit` unit tests.
 
-## Compilación y pruebas
+## Build & Test
 
 ```bash
 dotnet restore EZLogin.sln
@@ -30,7 +33,7 @@ dotnet build EZLogin.sln --configuration Release --no-restore
 dotnet test EZLogin.sln --configuration Release --no-build --verbosity normal
 ```
 
-Publicación single-file para Windows x64:
+Publish a framework-dependent single-file `win-x64` executable:
 
 ```bash
 dotnet publish src/EZLogin.Gui/EZLogin.Gui.csproj -c Release -r win-x64 -p:SelfContained=false -p:PublishSingleFile=true -o artifacts/net8

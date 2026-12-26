@@ -47,9 +47,6 @@
                             <Run Text="Author: " /><Run Text="NGR-Devs (Irving N.)" Foreground="{StaticResource GoldBorder}" FontWeight="SemiBold" />
                         </TextBlock>
                         <TextBlock FontSize="10.5" Foreground="{StaticResource MutedText}" TextAlignment="Center" Margin="0,4,0,0">
-                            <Run Text="UI Theme: " /><Run Text="Shared Silkroad assets from LazyGrind" Foreground="#D8CCB0" />
-                        </TextBlock>
-                        <TextBlock FontSize="10.5" Foreground="{StaticResource MutedText}" TextAlignment="Center" Margin="0,4,0,0">
                             <Run Text="Vault: " /><Run Text="%LocalAppData%\EZLogin\accounts.dat" Foreground="#D8CCB0" />
                         </TextBlock>
                     </StackPanel>
