@@ -1,6 +1,6 @@
 # EZLogin
 
-Compact auto-login utility for Origin Online / Silkroad with a classic dark-gold interface.
+Compact auto-login utility for Silkroad online with a classic dark-gold interface.
 
 ## Features
 
