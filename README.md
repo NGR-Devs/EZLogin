@@ -1,10 +1,10 @@
 # EZLogin
 
-Compact auto-login utility for Silkroad online with a classic dark-gold interface.
+Compact auto-login utility for Silkroad online.
 
 ![EZLogin interface](docs/screenshot.png)
 
-![EZLogin demo](docs/demo.gif)
+![EZLogin demo](docs/demo.mp4)
 
 ## Features
 
