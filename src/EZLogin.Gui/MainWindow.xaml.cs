@@ -140,12 +140,34 @@ public partial class MainWindow : Window
 
     private void LoadAccountsFromVault()
     {
+        foreach (AccountRowViewModel existing in _accounts)
+        {
+            existing.PropertyChanged -= AccountRow_PropertyChanged;
+        }
+
         _accounts.Clear();
         List<AccountEntry> stored = AccountVaultStore.LoadAccounts();
         foreach (AccountEntry entry in stored)
         {
-            _accounts.Add(new AccountRowViewModel(entry));
+            var vm = new AccountRowViewModel(entry);
+            vm.PropertyChanged += AccountRow_PropertyChanged;
+            _accounts.Add(vm);
         }
+
+        UpdateDeleteButtonState();
+    }
+
+    private void AccountRow_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(AccountRowViewModel.IsSelected))
+        {
+            UpdateDeleteButtonState();
+        }
+    }
+
+    private void UpdateDeleteButtonState()
+    {
+        BtnDeleteSelected.IsEnabled = _accounts.Any(static a => a.IsSelected);
     }
 
     private void SaveAccountsToVault()
@@ -478,9 +500,12 @@ public partial class MainWindow : Window
                 Password = dialog.AccountPassword
             };
 
-            _accounts.Add(new AccountRowViewModel(entry));
+            var vm = new AccountRowViewModel(entry);
+            vm.PropertyChanged += AccountRow_PropertyChanged;
+            _accounts.Add(vm);
             SaveAccountsToVault();
             UpdateEmptyHint();
+            UpdateDeleteButtonState();
             SetFooterStatus($"Added account {entry.Username}.", isWarning: false);
         }
     }
@@ -490,6 +515,7 @@ public partial class MainWindow : Window
         List<AccountRowViewModel> selected = _accounts.Where(static a => a.IsSelected).ToList();
         if (selected.Count == 0)
         {
+            UpdateDeleteButtonState();
             SetFooterStatus("Check one or more accounts to delete.", isWarning: false);
             return;
         }
@@ -508,12 +534,14 @@ public partial class MainWindow : Window
 
         foreach (AccountRowViewModel row in selected)
         {
+            row.PropertyChanged -= AccountRow_PropertyChanged;
             _ = _accounts.Remove(row);
         }
 
         _stateMachine.RemoveAccounts(removedIds);
         SaveAccountsToVault();
         UpdateEmptyHint();
+        UpdateDeleteButtonState();
         SetFooterStatus($"Deleted {selected.Count} account(s).", isWarning: false);
     }
 
@@ -619,6 +647,71 @@ public partial class MainWindow : Window
         }
 
         TrySaveConfig();
+    }
+
+    private void BtnRunGame_Click(object sender, RoutedEventArgs e)
+    {
+        string path = _config.GameLauncherPath?.Trim() ?? string.Empty;
+        if (string.IsNullOrWhiteSpace(path) || !File.Exists(path))
+        {
+            var dialog = new Microsoft.Win32.OpenFileDialog
+            {
+                Title = "Select Game Launcher Executable",
+                Filter = "Executable files (*.exe)|*.exe|All files (*.*)|*.*",
+                CheckFileExists = true
+            };
+
+            if (dialog.ShowDialog(this) != true)
+            {
+                return;
+            }
+
+            _config.GameLauncherPath = dialog.FileName;
+            TrySaveConfig();
+            SetFooterStatus($"Game launcher set: {Path.GetFileName(dialog.FileName)}. Click Run Game to launch.", isWarning: false);
+            return;
+        }
+
+        try
+        {
+            _ = Process.Start(new ProcessStartInfo(path)
+            {
+                UseShellExecute = true,
+                WorkingDirectory = Path.GetDirectoryName(path) ?? string.Empty
+            });
+            SetFooterStatus($"Launching {Path.GetFileName(path)}...", isWarning: false);
+        }
+        catch (Exception ex)
+        {
+            SetFooterStatus($"Could not launch game: {ex.Message}", isWarning: true);
+        }
+    }
+
+    private void BtnRunGame_MouseRightButtonUp(object sender, MouseButtonEventArgs e)
+    {
+        if (string.IsNullOrWhiteSpace(_config.GameLauncherPath))
+        {
+            SetFooterStatus("No game launcher path configured yet.", isWarning: false);
+            e.Handled = true;
+            return;
+        }
+
+        MessageBoxResult answer = MessageBox.Show(
+            this,
+            $"Reset the configured game launcher path?\n\n{_config.GameLauncherPath}",
+            "EZLogin - Reset Launcher",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Question);
+
+        if (answer == MessageBoxResult.Yes)
+        {
+            _config.GameLauncherPath = string.Empty;
+            TrySaveConfig();
+            SetFooterStatus("Game launcher path reset. Click Run Game to select a new .exe.", isWarning: false);
+        }
+
+        EnsureTopMostSafe();
+        e.Handled = true;
     }
 
     private async void BtnCheckUpdates_Click(object sender, RoutedEventArgs e)

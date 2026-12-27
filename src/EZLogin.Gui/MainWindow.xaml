@@ -332,12 +332,14 @@
                     <Path Data="M 0,11 L 11,11 L 11,0" Stroke="#C9A761" StrokeThickness="1.6" HorizontalAlignment="Right" VerticalAlignment="Bottom" IsHitTestVisible="False" />
                 </Grid>
 
-                <!-- Row 4: Centered + Add and - Delete Action Buttons -->
-                <Grid Grid.Row="4" Margin="14,2,14,10">
+                <!-- Row 4: + Add, - Del selected, and Run Game Buttons -->
+                <Grid Grid.Row="4" Margin="10,2,10,10">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="26" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="8" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
@@ -345,14 +347,25 @@
                     <Button Grid.Column="1"
                             Content="+ Add"
                             Style="{StaticResource SilkBtnMedium}"
-                            Width="122"
+                            Width="96"
                             Click="BtnAddAccount_Click" />
 
-                    <Button Grid.Column="3"
-                            Content="− Delete"
+                    <Button x:Name="BtnDeleteSelected"
+                            Grid.Column="3"
+                            Content="− Del selected"
                             Style="{StaticResource SilkBtnMedium}"
-                            Width="122"
+                            Width="112"
+                            IsEnabled="False"
                             Click="BtnDeleteSelected_Click" />
+
+                    <Button x:Name="BtnRunGame"
+                            Grid.Column="5"
+                            Content="Run Game"
+                            Style="{StaticResource SilkBtnMediumPrimary}"
+                            Width="104"
+                            ToolTip="Click to launch game (right-click to reset launcher path)"
+                            Click="BtnRunGame_Click"
+                            MouseRightButtonUp="BtnRunGame_MouseRightButtonUp" />
                 </Grid>
 
                 <!-- Row 5: Bottom Status Bar -->

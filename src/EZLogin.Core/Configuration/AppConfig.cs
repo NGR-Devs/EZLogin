@@ -8,6 +8,8 @@ public sealed class AppConfig
 
     public bool UseConnectButtonToSubmit { get; set; }
 
+    public string GameLauncherPath { get; set; } = string.Empty;
+
     public List<string> GameWindowTitleKeywords { get; set; } = ["Origin Online", "Silkroad", "SRO_Client"];
 
     public List<string> GameProcessNames { get; set; } = ["sro_client", "Origin", "OriginOnline"];

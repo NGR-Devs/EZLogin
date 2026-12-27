@@ -30,9 +30,16 @@
                            HorizontalAlignment="Center"
                            Margin="0,0,0,10" />
 
-                <TextBlock Text="Compact auto-login companion for Origin Online / Silkroad with caret verification, orange error safety stops, and AES-256-GCM encrypted account storage."
+                <TextBlock Text="Compact auto-login companion with caret verification, orange error safety stops, and AES-256-GCM encrypted account storage."
                            FontSize="11"
                            Foreground="{StaticResource IvoryText}"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           Margin="0,0,0,8" />
+
+                <TextBlock Text="Tip: Double-click any account row to edit its nickname."
+                           FontSize="10.5"
+                           Foreground="{StaticResource GoldBorder}"
                            TextWrapping="Wrap"
                            TextAlignment="Center"
                            Margin="0,0,0,12" />
