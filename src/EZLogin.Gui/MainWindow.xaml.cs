@@ -644,18 +644,16 @@ public partial class MainWindow : Window
             if (result.UpdateAvailable)
             {
                 ImgUpdateIcon.Source = new BitmapImage(new Uri("pack://application:,,,/Assets/Theme/update.png", UriKind.Absolute));
-                SetFooterStatus($"Update available: {result.TagName} (opening releases...)", isWarning: false);
-                string targetUrl = !string.IsNullOrWhiteSpace(result.AssetDownloadUrl)
-                    ? result.AssetDownloadUrl
-                    : result.ReleaseUrl;
-                try
+                var progress = new Progress<string>(msg => Dispatcher.BeginInvoke(() => SetFooterStatus(msg, isWarning: false)));
+                (bool started, string? applyError) = await _updateService.DownloadAndApplyUpdateAsync(result, progress);
+                if (started)
                 {
-                    _ = Process.Start(new ProcessStartInfo(targetUrl) { UseShellExecute = true });
+                    SetFooterStatus($"Updating to {result.TagName}...", isWarning: false);
+                    Application.Current.Shutdown();
+                    return;
                 }
-                catch
-                {
-                    // Ignore shell launch errors.
-                }
+
+                SetFooterStatus($"Auto-update failed: {applyError}", isWarning: true);
             }
             else
             {

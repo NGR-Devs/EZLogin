@@ -5,23 +5,43 @@ namespace EZLogin.Gui;
 
 public partial class AccountDialog : Window
 {
+    private readonly bool _isEditMode;
+
     public AccountDialog(string? existingUsername = null, string? existingPassword = null, string? existingNickname = null)
     {
         InitializeComponent();
 
-        bool isEdit = existingUsername is not null;
-        TxtTitle.Text = isEdit ? "EDIT ACCOUNT" : "ADD ACCOUNT";
-        BtnSave.Content = isEdit ? "Update" : "Add";
+        _isEditMode = existingUsername is not null;
+        TxtTitle.Text = _isEditMode ? "EDIT NICKNAME" : "ADD ACCOUNT";
+        BtnSave.Content = _isEditMode ? "Update" : "Add";
 
         TxtUsername.Text = existingUsername ?? string.Empty;
         TxtNickname.Text = existingNickname ?? string.Empty;
         PwdPassword.Password = existingPassword ?? string.Empty;
         TxtPasswordVisible.Text = existingPassword ?? string.Empty;
 
+        if (_isEditMode)
+        {
+            TxtUsername.IsReadOnly = true;
+            TxtUsername.Opacity = 0.6;
+            PwdPassword.IsEnabled = false;
+            PwdPassword.Opacity = 0.6;
+            TxtPasswordVisible.IsEnabled = false;
+            ChkRevealPassword.IsEnabled = false;
+        }
+
         Loaded += (_, _) =>
         {
-            TxtUsername.Focus();
-            TxtUsername.SelectAll();
+            if (_isEditMode)
+            {
+                TxtNickname.Focus();
+                TxtNickname.SelectAll();
+            }
+            else
+            {
+                TxtUsername.Focus();
+                TxtUsername.SelectAll();
+            }
         };
     }
 
@@ -52,6 +72,15 @@ public partial class AccountDialog : Window
 
     private void BtnSave_Click(object sender, RoutedEventArgs e)
     {
+        AccountNickname = TxtNickname.Text.Trim();
+        if (_isEditMode)
+        {
+            AccountUsername = TxtUsername.Text;
+            AccountPassword = PwdPassword.Password;
+            DialogResult = true;
+            return;
+        }
+
         string username = TxtUsername.Text.Trim();
         string nickname = TxtNickname.Text.Trim();
         string password = ChkRevealPassword.IsChecked == true

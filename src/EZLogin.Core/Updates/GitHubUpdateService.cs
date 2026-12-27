@@ -1,5 +1,8 @@
+using System.Diagnostics;
+using System.IO.Compression;
 using System.Net.Http.Headers;
 using System.Reflection;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -77,7 +80,7 @@ public sealed class GitHubUpdateService
     public async Task<UpdateCheckResult> CheckForUpdatesAsync(
         string owner = DefaultOwner,
         string repo = DefaultRepo,
-        bool preferStandalone = true,
+        bool preferStandalone = false,
         CancellationToken cancellationToken = default)
     {
         Version current = GetCurrentVersion();
@@ -159,6 +162,98 @@ public sealed class GitHubUpdateService
             AssetName: asset?.Name,
             AssetDownloadUrl: asset?.BrowserDownloadUrl,
             ReleaseNotes: dto.Body ?? string.Empty);
+    }
+
+    public async Task<(bool Started, string? ErrorMessage)> DownloadAndApplyUpdateAsync(
+        UpdateCheckResult update,
+        IProgress<string>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        if (string.IsNullOrWhiteSpace(update.AssetDownloadUrl))
+        {
+            return (false, "Release does not contain a downloadable ZIP asset.");
+        }
+
+        string? currentExePath = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(currentExePath) || !File.Exists(currentExePath))
+        {
+            return (false, "Could not determine current executable path.");
+        }
+
+        string tempRoot = Path.Combine(Path.GetTempPath(), $"EZLogin-update-{Guid.NewGuid():N}");
+        string zipPath = Path.Combine(tempRoot, update.AssetName ?? "EZLogin-update.zip");
+        string extractDir = Path.Combine(tempRoot, "extracted");
+
+        try
+        {
+            Directory.CreateDirectory(tempRoot);
+            progress?.Report($"Downloading {update.TagName}...");
+
+            using (HttpResponseMessage response = await SharedHttpClient.GetAsync(
+                update.AssetDownloadUrl,
+                HttpCompletionOption.ResponseHeadersRead,
+                cancellationToken))
+            {
+                if (!response.IsSuccessStatusCode)
+                {
+                    return (false, $"Download failed (HTTP {(int)response.StatusCode}).");
+                }
+
+                await using Stream remote = await response.Content.ReadAsStreamAsync(cancellationToken);
+                await using FileStream local = File.Create(zipPath);
+                await remote.CopyToAsync(local, cancellationToken);
+            }
+
+            progress?.Report("Extracting update...");
+            ZipFile.ExtractToDirectory(zipPath, extractDir, overwriteFiles: true);
+
+            string? newExePath = Directory
+                .EnumerateFiles(extractDir, "*.exe", SearchOption.AllDirectories)
+                .FirstOrDefault(static p => Path.GetFileName(p).Equals("EZLogin.exe", StringComparison.OrdinalIgnoreCase))
+                ?? Directory.EnumerateFiles(extractDir, "*.exe", SearchOption.AllDirectories).FirstOrDefault();
+
+            if (string.IsNullOrWhiteSpace(newExePath))
+            {
+                return (false, "Update archive does not contain EZLogin.exe.");
+            }
+
+            progress?.Report("Applying update and restarting...");
+            int currentPid = Environment.ProcessId;
+            string scriptPath = Path.Combine(tempRoot, "apply_update.cmd");
+            string script =
+                "@echo off\r\n" +
+                "setlocal\r\n" +
+                ":waitloop\r\n" +
+                $"tasklist /FI \"PID eq {currentPid}\" 2>NUL | find /I \"{currentPid}\" >NUL\r\n" +
+                "if not errorlevel 1 (\r\n" +
+                "  timeout /t 1 /nobreak >NUL\r\n" +
+                "  goto waitloop\r\n" +
+                ")\r\n" +
+                $"copy /Y \"{newExePath}\" \"{currentExePath}\" >NUL\r\n" +
+                $"start \"\" \"{currentExePath}\"\r\n" +
+                $"rmdir /S /Q \"{tempRoot}\" >NUL 2>&1\r\n";
+
+            await File.WriteAllTextAsync(scriptPath, script, Encoding.ASCII, cancellationToken);
+
+            var startInfo = new ProcessStartInfo("cmd.exe", $"/C \"{scriptPath}\"")
+            {
+                CreateNoWindow = true,
+                UseShellExecute = false,
+                WorkingDirectory = Path.GetDirectoryName(currentExePath) ?? tempRoot
+            };
+
+            Process? launched = Process.Start(startInfo);
+            if (launched is null)
+            {
+                return (false, "Could not launch update installer script.");
+            }
+
+            return (true, null);
+        }
+        catch (Exception ex)
+        {
+            return (false, ex.Message);
+        }
     }
 
     private sealed class GitHubReleaseDto

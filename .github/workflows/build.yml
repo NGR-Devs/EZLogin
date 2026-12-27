@@ -45,16 +45,11 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         run: dotnet publish src/EZLogin.Gui/EZLogin.Gui.csproj -c Release -r win-x64 -p:SelfContained=false -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:Version=${{ steps.ver.outputs.version }} -p:AssemblyVersion=${{ steps.ver.outputs.version }}.0 -p:FileVersion=${{ steps.ver.outputs.version }}.0 -p:InformationalVersion=${{ steps.ver.outputs.version }} -o artifacts/net8
 
-      - name: Publish self-contained win-x64 single file
-        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
-        run: dotnet publish src/EZLogin.Gui/EZLogin.Gui.csproj -c Release -r win-x64 -p:SelfContained=true -p:PublishSingleFile=true -p:DebugType=none -p:DebugSymbols=false -p:Version=${{ steps.ver.outputs.version }} -p:AssemblyVersion=${{ steps.ver.outputs.version }}.0 -p:FileVersion=${{ steps.ver.outputs.version }}.0 -p:InformationalVersion=${{ steps.ver.outputs.version }} -o artifacts/standalone
-
-      - name: Package ZIP artifacts
+      - name: Package ZIP artifact
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
         shell: pwsh
         run: |
           Compress-Archive -Path artifacts/net8/* -DestinationPath EZLogin-win-x64-net8.zip -Force
-          Compress-Archive -Path artifacts/standalone/* -DestinationPath EZLogin-win-x64-standalone.zip -Force
 
       - name: Create GitHub Release for tag
         if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
@@ -63,4 +58,4 @@ jobs:
         shell: pwsh
         run: |
           $tag = if ($env:GITHUB_REF -like "refs/tags/v*") { $env:GITHUB_REF_NAME } else { "v${{ steps.ver.outputs.version }}" }
-          gh release create $tag EZLogin-win-x64-net8.zip EZLogin-win-x64-standalone.zip --title "EZLogin $tag" --generate-notes
+          gh release create $tag EZLogin-win-x64-net8.zip --title "EZLogin $tag" --notes "Requires **.NET 8 Desktop Runtime (x64)** to run."
