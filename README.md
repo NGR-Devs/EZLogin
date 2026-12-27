@@ -2,6 +2,10 @@
 
 Compact auto-login utility for Silkroad online with a classic dark-gold interface.
 
+![EZLogin interface](docs/screenshot.png)
+
+![EZLogin demo](docs/demo.gif)
+
 ## Features
 
 - **Encrypted Account Vault**: add, edit (double-click), and delete multiple accounts. Credentials are encrypted locally with **AES-256-GCM + PBKDF2-SHA256** (`%LocalAppData%\EZLogin\accounts.dat`), never stored in plaintext.
