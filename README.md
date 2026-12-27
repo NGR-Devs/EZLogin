@@ -4,7 +4,7 @@ Compact auto-login utility for Silkroad online.
 
 ![EZLogin interface](docs/screenshot.png)
 
-![EZLogin demo](docs/demo.mp4)
+![EZLogin demo video](https://raw.githubusercontent.com/NGR-Devs/EZLogin/main/docs/demo.mp4)
 
 ## Features
 
