@@ -364,7 +364,7 @@ public sealed class LoginAutomationEngineTests
 
         Assert.Equal(LoginOutcome.Succeeded, result.Outcome);
         Assert.True(input.TabCalls >= 1);
-        Assert.Equal(0, input.EscapeCalls);
+        Assert.Equal(1, input.EscapeCalls);
     }
 
     [Fact]

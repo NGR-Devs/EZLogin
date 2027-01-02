@@ -129,7 +129,8 @@ public partial class MainWindow : Window
         try
         {
             ChkAutoFocusGame.IsChecked = _config.AutoFocusGame;
-            ChkUseTabSwitch.IsChecked = _config.UseTabToSwitchFields;
+            _config.UseTabToSwitchFields = true;
+            ChkUseTabSwitch.IsChecked = true;
             ChkUseConnectBtn.IsChecked = _config.UseConnectButtonToSubmit;
         }
         finally
@@ -588,7 +589,7 @@ public partial class MainWindow : Window
         }
 
         _config.AutoFocusGame = ChkAutoFocusGame.IsChecked == true;
-        _config.UseTabToSwitchFields = ChkUseTabSwitch.IsChecked == true;
+        _config.UseTabToSwitchFields = true;
         _config.UseConnectButtonToSubmit = ChkUseConnectBtn.IsChecked == true;
         TrySaveConfig();
     }

@@ -162,18 +162,18 @@ public sealed class LoginAutomationEngine
                 if (revealAttempts < revealPollThresholds.Length
                     && undetectedPolls == revealPollThresholds[revealAttempts])
                 {
-                    bool useTab = revealAttempts % 2 == 0;
+                    bool useEscape = revealAttempts % 2 == 0;
                     revealAttempts++;
 
-                    if (useTab)
-                    {
-                        ReportState(LoginEngineState.DetectingFields, "Login box not visible, pressing Tab...");
-                        _inputService.PressTab();
-                    }
-                    else
+                    if (useEscape)
                     {
                         ReportState(LoginEngineState.DetectingFields, "Login box not visible, pressing Esc...");
                         _inputService.PressEscape();
+                    }
+                    else
+                    {
+                        ReportState(LoginEngineState.DetectingFields, "Login box not visible, pressing Tab...");
+                        _inputService.PressTab();
                     }
 
                     if (!_sleepProvider.Sleep(150, cancellationToken))
